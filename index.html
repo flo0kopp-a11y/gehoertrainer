@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gitarren-Gehörtrainer</title>
+<meta name="claude:search" content="Gehörtrainer für Gitarre auf Deutsch. Man hört Intervalle im Gitarrenklang und benennt sie, spielt gesuchte Intervalle auf der eigenen Gitarre nach und übt Licks mit Tabulatur. Mit Mikrofon erkennt die Seite die gespielten Töne. Helles oder dunkles Layout mit Griffbrett im Kopf, Reiter für Hören, Spielen und Licks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{ /* Eine Spalte, max. 520px. Kopf als Griffbrett mit sechs Saiten, darunter drei Reiter. Messing nur fuer die Hauptaktion. */
+  --paper:#e9eeea; --surface:#f7f9f7; --ink:#15202a; --muted:#56656e; --line:#c2ccc8;
+  --brass:#d8962c; --brass-ink:#80490a; --good:#1c7548; --bad:#b0362e;
+  --display:'Bricolage Grotesque',system-ui,sans-serif; --body:'IBM Plex Sans',system-ui,sans-serif; --mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;
+  --paper:#101921; --surface:#18242e; --ink:#e7eeea; --muted:#93a3ab; --line:#2d3e4a; --brass:#e3a73f; --brass-ink:#ecba62; --good:#56c48f; --bad:#f17d72;}}
+:root[data-theme="dark"]{color-scheme:dark;
+  --paper:#101921; --surface:#18242e; --ink:#e7eeea; --muted:#93a3ab; --line:#2d3e4a; --brass:#e3a73f; --brass-ink:#ecba62; --good:#56c48f; --bad:#f17d72;}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font:400 16px/1.45 var(--body);-webkit-text-size-adjust:100%}
+.wrap{max-width:520px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:18px}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<style>
+header h1{font:800 clamp(34px,10.5vw,50px)/.95 var(--display);letter-spacing:-.02em;margin:0;text-wrap:balance}
+header p{margin:8px 0 14px;color:var(--muted);max-width:40ch}
+.neck{position:relative;height:66px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);overflow:hidden}
+.neck i{position:absolute;top:0;bottom:0;width:2px;background:var(--line)}
+.neck b{position:absolute;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--line)}
+.neck .str{position:absolute;left:0;right:0;background:var(--muted);transform-origin:center}
+.neck .str.w{background:var(--brass)}
+.neck .str.on{animation:vib .45s ease-out}
+@keyframes vib{0%{transform:translateY(0)}15%{transform:translateY(-2.5px)}35%{transform:translateY(2px)}55%{transform:translateY(-1.5px)}75%{transform:translateY(1px)}100%{transform:translateY(0)}}
+</style>
+<header>
+  <h1>Gitarren-Gehörtrainer</h1>
+  <p>Intervalle hören, auf der Gitarre nachspielen und Licks nach Gehör oder Tabulatur üben.</p>
+  <div class="neck" id="neck" aria-hidden="true"></div>
+</header>
+
+<style>
+nav{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+nav a{padding:13px 4px;text-align:center;text-decoration:none;color:var(--muted);font:500 16px var(--display);border-right:1px solid var(--line)}
+nav a:last-child{border-right:0}
+nav a[aria-current="page"]{background:var(--ink);color:var(--paper)}
+.mic{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px}
+.mic .dot{width:10px;height:10px;border-radius:50%;background:var(--muted);flex:none}
+.mic.listen .dot{background:var(--good);box-shadow:0 0 0 4px color-mix(in srgb,var(--good) 25%,transparent)}
+.mic .st{flex:1;min-width:120px;font-size:14px;color:var(--muted)}
+.mic .heard{font:600 20px var(--mono);min-width:3.2em;text-align:right}
+.mic .meter{flex-basis:100%;height:4px;background:var(--line);border-radius:2px;overflow:hidden}
+.mic .meter span{display:block;height:100%;width:0;background:var(--brass)}
+.mic .help{flex-basis:100%;margin:0;font-size:14px;color:var(--bad)}
+.btn{min-height:48px;padding:10px 18px;border-radius:10px;border:1px solid transparent;background:var(--brass);color:#1b1304;font-weight:600;cursor:pointer}
+.btn.ghost{background:transparent;border-color:var(--line);color:var(--ink);font-weight:500}
+.btn.small{min-height:40px;padding:6px 12px;font-size:14px}
+.btn:active{transform:translateY(1px)}
+</style>
+<nav aria-label="Übungsart">
+  <a href="#hoeren" data-v="hoeren">Hören</a>
+  <a href="#spielen" data-v="spielen">Spielen</a>
+  <a href="#licks" data-v="licks">Licks</a>
+</nav>
+<div class="mic" id="mic" hidden>
+  <span class="dot"></span>
+  <span class="st" id="micSt">Mikrofon aus</span>
+  <button class="btn small" id="micBtn" type="button">Mikrofon einschalten</button>
+  <span class="heard" id="micHeard" hidden>–</span>
+  <div class="meter" id="micMeter" hidden><span></span></div>
+  <p class="help" id="micHelp" hidden></p>
+</div>
+
+<style>
+.view{display:flex;flex-direction:column;gap:14px}
+.fb{margin:0;min-height:3em;padding:12px 14px;border-left:4px solid var(--line);background:var(--surface);border-radius:0 10px 10px 0}
+.fb.good{border-color:var(--good)} .fb.bad{border-color:var(--bad)}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+.row .btn{flex:1 1 auto}
+.score{margin:0;font:400 14px var(--mono);color:var(--muted);font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.iv{min-height:62px;padding:8px 4px;border:1px solid var(--line);border-radius:10px;background:var(--surface);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
+.iv b{font:600 19px var(--mono)} .iv span{font-size:12px;color:var(--muted);text-align:center;line-height:1.15}
+.iv:disabled{opacity:.35;cursor:default}
+.iv.right{border-color:var(--good);box-shadow:inset 0 0 0 2px var(--good)}
+.iv.wrong{border-color:var(--bad);box-shadow:inset 0 0 0 2px var(--bad)}
+.opt{display:flex;flex-direction:column;gap:6px}
+.opt>span{font-size:13px;color:var(--muted)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;min-height:42px;padding:6px 4px;border:0;border-right:1px solid var(--line);background:transparent;font-size:14px;cursor:pointer}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--ink);color:var(--paper)}
+details{border-top:1px solid var(--line);padding-top:10px}
+summary{cursor:pointer;font-weight:500;padding:6px 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;padding-top:8px}
+.chips label{display:flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:999px;font-size:14px;background:var(--surface)}
+.chips input{accent-color:var(--brass);width:18px;height:18px;margin:0}
+</style>
+<section class="view" id="v-hoeren">
+  <p class="fb" id="earFb" aria-live="polite">Tippe auf Start. Du hörst zwei Töne im Gitarrenklang und wählst das Intervall.</p>
+  <div class="row">
+    <button class="btn" id="earMain" type="button">Start</button>
+    <button class="btn ghost" id="earAgain" type="button" hidden>Nochmal hören</button>
+  </div>
+  <div class="grid" id="earGrid"></div>
+  <p class="score" id="earScore">Richtig 0 von 0 · Serie 0</p>
+  <div class="opt"><span>Richtung</span><div class="seg" id="earDir"></div></div>
+  <details>
+    <summary>Welche Intervalle abfragen?</summary>
+    <div class="chips" id="ivChips"></div>
+  </details>
+</section>
+
+<style>
+.task{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+.task>div{padding:12px 14px;display:flex;flex-direction:column;gap:2px;min-width:0}
+.task>div+div{border-left:1px solid var(--line)}
+.task .lab{font-size:13px;color:var(--muted)}
+.task strong{font:800 30px/1.1 var(--display);overflow-wrap:anywhere}
+.task strong.long{font-size:22px}
+.task .sub{font-size:14px;color:var(--muted)}
+</style>
+<section class="view" id="v-spielen" hidden>
+  <div class="task">
+    <div><span class="lab">Grundton</span><strong id="plRoot">A</strong><span class="sub" id="plWhere">E-Saite, 5. Bund</span></div>
+    <div><span class="lab">Spiele</span><strong class="long" id="plIv">große Terz</strong><span class="sub" id="plDir">aufwärts</span></div>
+  </div>
+  <p class="fb" id="plFb" aria-live="polite">Tippe auf Start. Du hörst den Grundton und spielst das gesuchte Intervall auf deiner Gitarre. Die Karte oben zeigt ein Beispiel.</p>
+  <div class="row">
+    <button class="btn" id="plMain" type="button">Start</button>
+    <button class="btn ghost" id="plSolve" type="button">Lösung</button>
+    <button class="btn ghost" id="plSkip" type="button">Überspringen</button>
+  </div>
+  <p class="score" id="plScore">Richtig 0 · Fehlgriffe 0</p>
+  <div class="opt"><span>Aufgabe</span><div class="seg" id="plTask"></div></div>
+  <div class="opt"><span>Richtung</span><div class="seg" id="plDirSeg"></div></div>
+</section>
+
+<style>
+.pickrow{display:flex;gap:8px}
+.pickrow select{flex:1;min-width:0;min-height:48px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.tab{border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow-x:auto;padding:6px 0}
+.tab svg{display:block}
+.tab .tl{stroke:var(--line);stroke-width:1.5}
+.tab .ts{font:400 12px var(--mono);fill:var(--muted)}
+.tab .tn rect{fill:var(--surface);stroke:transparent;stroke-width:1.5}
+.tab .tn text{font:600 15px var(--mono);fill:var(--ink)}
+.tab .tn circle{fill:var(--line)}
+.tab .tn.cur rect{stroke:var(--brass);fill:color-mix(in srgb,var(--brass) 22%,var(--surface))}
+.tab .tn.cur circle{fill:var(--brass)}
+.tab .tn.ok text{fill:var(--good)} .tab .tn.ok rect{stroke:var(--good)} .tab .tn.ok circle{fill:var(--good)}
+.tab .tn.bad rect{stroke:var(--bad)} .tab .tn.bad circle{fill:var(--bad)}
+.meta{margin:0;font-size:14px;color:var(--muted)}
+.tempo{display:flex;align-items:center;gap:10px}
+.tempo input{flex:1;accent-color:var(--brass)}
+.tempo output{font:400 14px var(--mono);min-width:5.5em;text-align:right}
+.form{display:flex;flex-direction:column;gap:8px;padding-top:8px}
+.form input[type=text]{min-height:46px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.form small{color:var(--muted)}
+.check{display:flex;align-items:center;gap:10px;padding:6px 0}
+.check input{accent-color:var(--brass);width:20px;height:20px;margin:0}
+footer{font-size:14px;color:var(--muted)}
+footer p{margin:8px 0 0}
+</style>
+<section class="view" id="v-licks" hidden>
+  <div class="pickrow">
+    <select id="lkSel" aria-label="Lick auswählen"></select>
+    <button class="btn ghost" id="lkDel" type="button" hidden>Löschen</button>
+    <button class="btn ghost" id="lkRoll" type="button" hidden>Neu würfeln</button>
+  </div>
+  <p class="meta" id="lkMeta"></p>
+  <div class="tab" id="tab"></div>
+  <p class="fb" id="lkFb" aria-live="polite">Tippe auf Vorspielen, hör zu und spiel den Lick danach Ton für Ton nach.</p>
+  <div class="row">
+    <button class="btn" id="lkPlay" type="button">Vorspielen</button>
+    <button class="btn ghost" id="lkGo" type="button">Ohne Vorspielen üben</button>
+  </div>
+  <div class="tempo"><label for="lkBpm">Tempo</label><input type="range" id="lkBpm" min="40" max="140" step="5"><output id="lkBpmOut" for="lkBpm"></output></div>
+  <label class="check"><input type="checkbox" id="lkTab"> Tabulatur anzeigen (aus = nach Gehör)</label>
+  <details>
+    <summary>Eigenen Lick eintragen</summary>
+    <form class="form" id="lkForm">
+      <label for="lkName">Name</label>
+      <input type="text" id="lkName" maxlength="40" placeholder="Mein Lieblingsriff" autocomplete="off">
+      <label for="lkNotes">Töne als Saite-Bund, mit Leerzeichen getrennt</label>
+      <input type="text" id="lkNotes" placeholder="6-5 6-8 5-5 5-7:2" autocomplete="off" autocapitalize="off" spellcheck="false" inputmode="text">
+      <small>Saite 1 ist die hohe e-Saite, 6 die tiefe E-Saite. Mit :2 dauert ein Ton zwei Schläge, ohne Angabe einen halben. Nur einzelne Töne, keine Akkorde.</small>
+      <small id="lkErr" style="color:var(--bad)" hidden></small>
+      <button class="btn ghost" type="submit">Lick speichern</button>
+    </form>
+  </details>
+</section>
+
+<footer>
+  <details>
+    <summary>Einstellungen und Hilfe</summary>
+    <label class="check"><input type="checkbox" id="setStrict"> Oktavlage muss beim Nachspielen stimmen</label>
+    <label class="check"><input type="checkbox" id="setAuto"> Nach richtiger Antwort automatisch weiter (Hände bleiben an der Gitarre)</label>
+    <label class="check"><input type="checkbox" id="setGerman"> Deutsche Notennamen (H statt B)</label>
+    <p>Kein Ton am iPhone? Stummschalter an der Seite ausschalten und Lautstärke hochdrehen.</p>
+    <p>Die Tonerkennung braucht das Mikrofon und funktioniert, wenn die Seite direkt in Safari über https geöffnet ist. Sie erkennt einzelne Töne, keine Akkorde. Lege das iPhone nah an die Gitarre oder den Verstärker und lass jeden Ton kurz klingen.</p>
+    <p>Eigene Licks und Einstellungen bleiben nur in diesem Browser gespeichert.</p>
+  </details>
+</footer>
+
+</div>
+<script>
+(()=>{'use strict';
+const $=s=>document.querySelector(s);
+const OPEN=[64,59,55,50,45,40];
+const IVN=['Prime','kleine Sekunde','große Sekunde','kleine Terz','große Terz','Quarte','Tritonus','Quinte','kleine Sexte','große Sexte','kleine Septime','große Septime','Oktave'];
+const IVK=['1','k2','g2','k3','g3','4','TT','5','k6','g6','k7','g7','8'];
+const art=i=>i===6?'der':'die';
+const store={get(k,d){try{const v=localStorage.getItem('gt.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem('gt.'+k,JSON.stringify(v))}catch(e){}}};
+const S=Object.assign({ivs:[2,3,4,5,7,12],dir:'auf',strict:false,german:true,auto:true,bpm:80,tab:true,task:'ansage',lick:'pent-auf'},store.get('settings',{}));
+if(!Array.isArray(S.ivs)||S.ivs.length<2)S.ivs=[2,3,4,5,7,12];
+const save=()=>store.set('settings',S);
+const rand=(a,b)=>a+Math.floor(Math.random()*(b-a+1)), pick=a=>a[rand(0,a.length-1)];
+const mod12=n=>((n%12)+12)%12;
+const noteName=m=>['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯',S.german?'H':'B'][mod12(m)];
+const strName=s=>['e',S.german?'H':'B','G','D','A','E'][s-1];
+const where=(s,f)=>strName(s)+'-Saite, '+(f===0?'leer':f+'. Bund');
+const posOf=m=>{for(let s=1;s<=6;s++){const f=m-OPEN[s-1];if(f>=0)return{s,f}}return{s:6,f:0}};
+const setFb=(el,txt,cls)=>{el.textContent=txt;el.className='fb'+(cls?' '+cls:'')};
+
+/* ---------- Griffbrett im Kopf ---------- */
+const neck=$('#neck'), strEls=[];
+(()=>{const pos=n=>(1-Math.pow(2,-n/12))*200;
+  for(let n=1;n<=12;n++){const i=document.createElement('i');i.style.left='calc('+pos(n)+'% - 2px)';neck.appendChild(i)}
+  [3,5,7,9].forEach(n=>{const b=document.createElement('b');b.style.left=(pos(n-1)+pos(n))/2+'%';neck.appendChild(b)});
+  [1,1,1.5,2,2.5,3].forEach((h,k)=>{const d=document.createElement('div');d.className='str'+(k>2?' w':'');d.style.height=h+'px';d.style.top=(8+k*10)+'px';neck.appendChild(d);strEls.push(d)});
+})();
+function pluck(s){const el=strEls[s-1];if(!el)return;el.classList.remove('on');void el.offsetWidth;el.classList.add('on')}
+
+/* ---------- Klang: gezupfte Saite (Karplus-Strong) ---------- */
+let ctx=null,master=null,active=[],timers=[];
+const cache=new Map();
+function ensureCtx(){
+  if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;ctx=new AC();master=ctx.createGain();master.gain.value=.9;master.connect(ctx.destination);
+    try{if(navigator.audioSession&&!mic.on)navigator.audioSession.type='playback'}catch(e){}}
+  if(ctx.state!=='running'){try{const p=ctx.resume();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+  return ctx;
+}
+function noteBuf(m){
+  let b=cache.get(m);if(b)return b;
+  const sr=ctx.sampleRate,f=440*Math.pow(2,(m-69)/12),s=m<55?.5:m<67?.4:.3;
+  const N=Math.max(3,Math.round(sr/f+s)),len=Math.floor(sr*2.4);
+  const ab=ctx.createBuffer(1,len,sr),out=ab.getChannelData(0),ring=new Float32Array(N);
+  for(let i=0;i<N;i++)ring[i]=Math.random()*2-1;
+  for(let k=0;k<2;k++){let prev=ring[N-1];for(let i=0;i<N;i++){const c=ring[i];ring[i]=(c+prev)/2;prev=c}}
+  const decay=m<55?.997:.9985;let p=0,mx=0;
+  for(let i=0;i<len;i++){const a=ring[p],q=p+1===N?0:p+1;out[i]=a;if(a>mx)mx=a;else if(-a>mx)mx=-a;ring[p]=decay*((1-s)*a+s*ring[q]);p=q}
+  const g=.55/(mx||1),fade=Math.floor(sr*.1);
+  for(let i=0;i<len;i++){out[i]*=g;if(i>len-fade)out[i]*=(len-i)/fade}
+  b={ab,rate:f*(N-s)/sr};cache.set(m,b);return b;
+}
+function playNote(m,when,dur){
+  const b=noteBuf(m),src=ctx.createBufferSource(),g=ctx.createGain();
+  src.buffer=b.ab;src.playbackRate.value=b.rate;
+  g.gain.setValueAtTime(1,when);g.gain.setValueAtTime(1,when+dur);g.gain.exponentialRampToValueAtTime(.0001,when+dur+.12);
+  src.connect(g);g.connect(master);src.start(when);src.stop(when+dur+.15);
+  active.push(src);src.onended=()=>{active=active.filter(x=>x!==src)};
+}
+function stopAll(){active.forEach(s=>{try{s.stop()}catch(e){}});active=[];timers.forEach(clearTimeout);timers=[]}
+function later(fn,ms){timers.push(setTimeout(fn,ms))}
+function playSeq(list,opt){
+  opt=opt||{};ensureCtx();stopAll();pauseListen();
+  const t0=ctx.currentTime+.09;let total=0;
+  list.forEach((n,i)=>{playNote(n.m,t0+n.at,n.d);total=Math.max(total,n.at+n.d);
+    later(()=>{pluck(n.s||posOf(n.m).s);if(opt.onStep)opt.onStep(i)},(n.at+.09)*1000)});
+  later(()=>{if(opt.onEnd)opt.onEnd()},(total+.3)*1000);
+}
+
+/* ---------- Mikrofon und Tonerkennung (YIN) ---------- */
+const mic={on:false,blocked:false,analyser:null,buf:null,yin:null};
+let listenFn=null,listening=false,lastTick=0;
+const det={cand:null,count:0,cur:null,silent:0,onset:false,prev:0,last:0};
+const GATE=.006;
+const micEl=$('#mic');
+function micUI(){
+  const st=$('#micSt');micEl.classList.toggle('listen',mic.on&&listening);
+  $('#micBtn').hidden=mic.on;$('#micBtn').textContent=mic.blocked?'Nochmal versuchen':'Mikrofon einschalten';
+  $('#micHeard').hidden=!mic.on;$('#micMeter').hidden=!mic.on;
+  st.textContent=mic.blocked&&!mic.on?'Mikrofon nicht verfügbar':!mic.on?'Mikrofon aus: Erkennung ruht':listening?'Hört zu':'Mikrofon bereit';
+}
+async function enableMic(){
+  try{
+    ensureCtx();
+    if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('kein Mikrofon');
+    /* Safari verweigert die Aufnahme, solange die Audio-Sitzung auf reine Wiedergabe steht: vorher umschalten. */
+    try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
+    const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+    mic.blocked=false;$('#micHelp').hidden=true;
+    const src=ctx.createMediaStreamSource(stream),hp=ctx.createBiquadFilter(),an=ctx.createAnalyser(),z=ctx.createGain();
+    hp.type='highpass';hp.frequency.value=60;an.fftSize=4096;z.gain.value=0;
+    src.connect(hp);hp.connect(an);an.connect(z);z.connect(ctx.destination);
+    mic.analyser=an;mic.buf=new Float32Array(an.fftSize);mic.yin=new Float32Array(an.fftSize/2+2);mic.on=true;
+    if(listenFn&&!active.length)beginListen();
+  }catch(e){
+    try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(x){}
+    mic.blocked=true;const h=$('#micHelp'),name=(e&&e.name)||'unbekannt';h.hidden=false;
+    h.textContent=(name==='NotAllowedError'||name==='SecurityError'
+      ?'Der Mikrofonzugriff wurde abgelehnt. In Safari: Seitenmenü in der Adressleiste öffnen, Website-Einstellungen wählen, Mikrofon auf Erlauben stellen und die Seite neu laden. Innerhalb der Claude-App bleibt das Mikrofon gesperrt.'
+      :'Das Mikrofon ließ sich nicht starten. Lade die Seite neu und versuch es noch einmal.')+' Bis dahin kannst du zuhören und dich selbst kontrollieren. (Fehler: '+name+')';
+  }
+  micUI();
+}
+function beginListen(){det.cand=null;det.count=0;det.cur=null;det.onset=false;det.silent=0;listening=mic.on;micUI()}
+function startListen(fn){listenFn=fn;beginListen()}
+function pauseListen(){listening=false;micUI()}
+function stopListen(){listenFn=null;listening=false;micUI()}
+function detect(buf,sr){
+  const n=buf.length,W=n>>1,d=mic.yin;let e=0;
+  for(let i=0;i<n;i++)e+=buf[i]*buf[i];
+  const rms=Math.sqrt(e/n);if(rms<GATE)return{f:0,rms};
+  const tMin=Math.max(2,Math.floor(sr/1400)),tMax=Math.min(W-1,Math.ceil(sr/70));
+  let run=0;d[0]=1;
+  for(let t=1;t<=tMax;t++){let s=0;for(let i=0;i<W;i++){const x=buf[i]-buf[i+t];s+=x*x}run+=s;d[t]=run>0?s*t/run:1}
+  let tau=-1;
+  for(let t=tMin;t<tMax;t++){if(d[t]<.15){while(t+1<tMax&&d[t+1]<d[t])t++;tau=t;break}}
+  if(tau<0){let m=1,mi=-1;for(let t=tMin;t<tMax;t++)if(d[t]<m){m=d[t];mi=t}if(m<.3)tau=mi;else return{f:0,rms}}
+  const a=d[tau-1],b=d[tau],c=d[tau+1],den=a+c-2*b,sh=den?(a-c)/(2*den):0;
+  return{f:sr/(tau+sh),rms};
+}
+function tick(){
+  const buf=mic.buf,n=buf.length;mic.analyser.getFloatTimeDomainData(buf);
+  let s=0;for(let i=n-1024;i<n;i++)s+=buf[i]*buf[i];s=Math.sqrt(s/1024);
+  $('#micMeter').firstElementChild.style.width=Math.min(100,s*500)+'%';
+  if(!listening){det.prev=s;return}
+  if(s>det.prev*1.8&&s>GATE*1.5)det.onset=true;det.prev=s;
+  const r=detect(buf,ctx.sampleRate);
+  if(!r.f){det.cand=null;det.count=0;if(++det.silent>6){det.cur=null;$('#micHeard').textContent='–'}return}
+  det.silent=0;
+  const m=Math.round(69+12*Math.log2(r.f/440));
+  if(m<38||m>90)return;
+  if(m===det.cand)det.count++;else{det.cand=m;det.count=1}
+  if(det.count<3)return;
+  $('#micHeard').textContent=noteName(m);
+  const now=performance.now();
+  if(m===det.cur){if(!(det.onset&&now-det.last>180))return}
+  else if(det.cur!=null&&mod12(m-det.cur)===0&&!det.onset){return}
+  det.cur=m;det.last=now;det.onset=false;
+  if(listenFn)listenFn(m);
+}
+function loop(t){requestAnimationFrame(loop);if(!mic.on||t-lastTick<45)return;lastTick=t;tick()}
+requestAnimationFrame(loop);
+$('#micBtn').addEventListener('click',enableMic);
+
+/* ---------- Bedienelemente ---------- */
+function seg(el,opts,get,set){
+  el.innerHTML='';opts.forEach(([v,l])=>{const b=document.createElement('button');b.type='button';b.textContent=l;b.dataset.v=v;
+    b.addEventListener('click',()=>{set(v);save();paint()});el.appendChild(b)});
+  const paint=()=>[...el.children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===get())));
+  paint();return paint;
+}
+const paintDirs=[];
+paintDirs.push(seg($('#earDir'),[['auf','Aufwärts'],['ab','Abwärts'],['zus','Zusammen'],['mix','Gemischt']],()=>S.dir,v=>{S.dir=v;paintDirs.forEach(p=>p())}));
+paintDirs.push(seg($('#plDirSeg'),[['auf','Aufwärts'],['ab','Abwärts'],['mix','Gemischt']],()=>S.dir==='zus'?'auf':S.dir,v=>{S.dir=v;paintDirs.forEach(p=>p())}));
+seg($('#plTask'),[['ansage','Intervall wird genannt'],['gehoer','Nach Gehör']],()=>S.task,v=>{S.task=v;plRender()});
+
+/* ---------- Hören ---------- */
+const ear={q:null,done:false,ok:0,n:0,streak:0};
+const earGrid=$('#earGrid'),chips=$('#ivChips');
+for(let i=1;i<=12;i++){
+  const b=document.createElement('button');b.type='button';b.className='iv';b.dataset.iv=i;
+  const k=document.createElement('b');k.textContent=IVK[i];const sp=document.createElement('span');sp.textContent=IVN[i];b.append(k,sp);
+  b.addEventListener('click',()=>earAnswer(i));earGrid.appendChild(b);
+  const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.id='ivc'+i;c.checked=S.ivs.includes(i);
+  c.addEventListener('change',()=>{const set=new Set(S.ivs);c.checked?set.add(i):set.delete(i);
+    if(set.size<2){c.checked=true;return}S.ivs=[...set].sort((a,b)=>a-b);save();earPaint()});
+  l.append(c,document.createTextNode(IVN[i]));chips.appendChild(l);
+}
+function earPaint(){
+  [...earGrid.children].forEach(b=>{const i=+b.dataset.iv;b.disabled=!S.ivs.includes(i);b.classList.remove('right','wrong')});
+  $('#earMain').textContent=!ear.q?'Start':ear.done?'Nächste Frage':'Nochmal hören';
+  $('#earAgain').hidden=!(ear.q&&ear.done);
+  $('#earScore').textContent='Richtig '+ear.ok+' von '+ear.n+' · Serie '+ear.streak;
+}
+function earPlay(){
+  const {iv,dir,root}=ear.q,a=root,b=root+iv;
+  if(dir==='zus')playSeq([{m:a,at:0,d:1.7},{m:b,at:0,d:1.7}]);
+  else{const x=dir==='auf'?a:b,y=dir==='auf'?b:a;playSeq([{m:x,at:0,d:.8},{m:y,at:.85,d:1.5}])}
+}
+function earNew(){
+  ear.q={iv:pick(S.ivs),dir:S.dir==='mix'?pick(['auf','ab','zus']):S.dir,root:rand(45,64)};ear.done=false;
+  earPaint();setFb($('#earFb'),'Welches Intervall hörst du?');earPlay();
+}
+function earAnswer(i){
+  const q=ear.q;if(!q||ear.done)return;ear.done=true;ear.n++;
+  const lo=noteName(q.root),hi=noteName(q.root+q.iv),pair=q.dir==='ab'?hi+' → '+lo:q.dir==='zus'?lo+' + '+hi:lo+' → '+hi;
+  const hit=i===q.iv;if(hit){ear.ok++;ear.streak++}else ear.streak=0;
+  earPaint();
+  earGrid.children[q.iv-1].classList.add('right');if(!hit)earGrid.children[i-1].classList.add('wrong');
+  setFb($('#earFb'),hit?'Richtig: '+IVN[q.iv]+' ('+pair+').':'Das war '+art(q.iv)+' '+IVN[q.iv]+' ('+pair+'), nicht '+art(i)+' '+IVN[i]+'.',hit?'good':'bad');
+}
+$('#earMain').addEventListener('click',()=>{!ear.q||ear.done?earNew():earPlay()});
+$('#earAgain').addEventListener('click',()=>earPlay());
+
+/* ---------- Spielen ---------- */
+const pl={q:null,done:false,ok:0,miss:0};
+function plRender(){
+  const q=pl.q;if(q){
+    $('#plRoot').textContent=noteName(q.root);$('#plWhere').textContent=where(q.s,q.f);
+    const hide=S.task==='gehoer'&&!pl.done;
+    $('#plIv').textContent=hide?'den zweiten Ton':IVN[q.iv];$('#plDir').textContent=hide?'nach Gehör':q.dir==='auf'?'aufwärts':'abwärts';
+  }
+  $('#plMain').textContent=!pl.q?'Start':pl.done?'Nächste Aufgabe':'Nochmal hören';
+  $('#plScore').textContent='Richtig '+pl.ok+' · Fehlgriffe '+pl.miss;
+}
+function plPlay(){
+  const q=pl.q,list=[{m:q.root,at:0,d:1.1,s:q.s}];
+  if(S.task==='gehoer')list.push({m:q.target,at:1.15,d:1.4});
+  playSeq(list,{onEnd:()=>{if(!pl.done)startListen(plNote)}});
+}
+function plNew(){
+  const iv=pick(S.ivs),dir=S.dir==='ab'?'ab':S.dir==='mix'?pick(['auf','ab']):'auf';
+  const s=dir==='auf'?pick([6,5,4]):pick([4,3]),f=dir==='auf'?rand(0,7):rand(2,9),root=OPEN[s-1]+f;
+  pl.q={iv,dir,s,f,root,target:dir==='auf'?root+iv:root-iv};pl.done=false;
+  plRender();
+  setFb($('#plFb'),mic.on?(S.task==='gehoer'?'Hör zu und spiel danach den zweiten Ton.':'Spiel '+art(iv)+' '+IVN[iv]+' '+(dir==='auf'?'über':'unter')+' '+noteName(root)+'.'):'Spiel den Ton und prüfe dich mit Lösung. Mit Mikrofon erkennt die Seite deinen Ton selbst.');
+  plPlay();
+}
+function plNote(m){
+  const q=pl.q;if(!q||pl.done)return;
+  const same=mod12(m-q.target)===0,hit=S.strict?m===q.target:same,rel=q.dir==='auf'?'über':'unter';
+  if(hit){pl.done=true;pl.ok++;stopListen();plRender();
+    setFb($('#plFb'),'Richtig: '+noteName(m)+' ist '+art(q.iv)+' '+IVN[q.iv]+' '+rel+' '+noteName(q.root)+'.','good');
+    if(S.auto)later(plNew,1800);return}
+  if(same){setFb($('#plFb'),'Richtiger Ton, aber die falsche Oktave.');return}
+  if(mod12(m-q.root)===0){setFb($('#plFb'),'Grundton '+noteName(m)+' erkannt. Jetzt das Intervall.');return}
+  pl.miss++;plRender();
+  const d=q.dir==='auf'?mod12(m-q.root):mod12(q.root-m);
+  setFb($('#plFb'),S.task==='ansage'?'Gehört: '+noteName(m)+'. Das ist '+art(d)+' '+IVN[d]+', gesucht ist '+art(q.iv)+' '+IVN[q.iv]+'.':'Gehört: '+noteName(m)+'. Noch nicht, hör noch einmal hin.','bad');
+}
+$('#plMain').addEventListener('click',()=>{!pl.q||pl.done?plNew():plPlay()});
+$('#plSkip').addEventListener('click',plNew);
+$('#plSolve').addEventListener('click',()=>{
+  const q=pl.q;if(!q){plNew();return}
+  pl.done=true;stopListen();plRender();const p=posOf(q.target);
+  setFb($('#plFb'),'Lösung: '+noteName(q.target)+', zum Beispiel '+where(p.s,p.f)+'. Das ist '+art(q.iv)+' '+IVN[q.iv]+' '+(q.dir==='auf'?'über':'unter')+' '+noteName(q.root)+'.');
+  playSeq([{m:q.root,at:0,d:.9,s:q.s},{m:q.target,at:.95,d:1.5}]);
+});
+
+/* ---------- Licks ---------- */
+const LICKS=[
+ {id:'pent-auf',name:'A-Moll-Pentatonik aufwärts',tag:'Grundlage',n:'6-5 6-8 5-5 5-7 4-5 4-7 3-5 3-7 2-5 2-8 1-5 1-8:2'},
+ {id:'blues-run',name:'Blues-Lauf abwärts in A',tag:'Blues',n:'1-5 2-8 2-5 3-8 3-7 3-5 4-7:2'},
+ {id:'turnaround',name:'Blues-Turnaround in E',tag:'Blues',n:'2-3:1 2-2:1 2-1:1 2-0:1 4-2:1 5-2:2'},
+ {id:'dreier',name:'Pentatonik in Dreiergruppen',tag:'Rock',n:'1-8:.34 1-5:.33 2-8:.33 1-5:.34 2-8:.33 2-5:.33 2-8:.34 2-5:.33 3-7:.33 2-5:.34 3-7:.33 3-5:1.33'},
+ {id:'boogie',name:'Boogie-Basslinie in A',tag:'Rock ’n’ Roll',n:'6-5 5-4 5-7 4-4 4-5 4-4 5-7 5-4'},
+ {id:'country',name:'Country-Lick in G',tag:'Country',n:'4-5 4-7 3-3 3-4 2-3 2-5 1-3:2'},
+ {id:'thelick',name:'The Lick in D-Moll',tag:'Jazz',n:'3-7 3-9 3-10 2-8 3-9:1 3-5 3-7:2'},
+ {id:'em-open',name:'E-Moll-Pentatonik offen abwärts',tag:'Grundlage',n:'1-3 1-0 2-3 2-0 3-2 3-0 4-2:2'},
+ {id:'am-arp',name:'A-Moll-Arpeggio',tag:'Grundlage',n:'4-7 3-5 2-5 1-5 2-5 3-5 4-7:2'},
+ {id:'ode',name:'Ode an die Freude',tag:'Beethoven',n:'1-0:1 1-0:1 1-1:1 1-3:1 1-3:1 1-1:1 1-0:1 2-3:1 2-1:1 2-1:1 2-3:1 1-0:1 1-0:1.5 2-3:.5 2-3:2'},
+ {id:'elise',name:'Für Elise, Anfang',tag:'Beethoven',n:'1-12 1-11 1-12 1-11 1-12 1-7 1-10 1-8 1-5:2'},
+ {id:'romanze',name:'Spanische Romanze',tag:'Traditional',n:'1-7:1 1-7:1 1-7:1 1-7:1 1-5:1 1-3:1 1-3:1 1-2:1 1-0:1 1-0:1 1-3:1 1-7:1 1-12:1 1-12:1 1-12:1'},
+ {id:'greensleeves',name:'Greensleeves',tag:'Traditional',n:'1-5:1 1-8:2 1-10:1 1-12:1.5 1-13:.5 1-12:1 1-10:2 1-7:1 1-3:1.5 1-5:.5 1-7:1 1-8:2 1-5:1 1-5:1.5 1-4:.5 1-5:1 1-7:2 1-4:1 1-0:3'},
+ {id:'rand',name:'Zufallsphrase in A-Moll',tag:'Nach Gehör',n:''}
+];
+let custom=store.get('custom',[]);if(!Array.isArray(custom))custom=[];
+const allLicks=()=>LICKS.concat(custom);
+function parseLick(txt){
+  const out=[];for(const tok of String(txt).trim().split(/[\s,;]+/)){if(!tok)continue;
+    const x=/^([1-6])-(\d{1,2})(?::(\d*\.?\d+))?$/.exec(tok);if(!x)return null;
+    const s=+x[1],f=+x[2],d=x[3]?+x[3]:.5;if(f>24||!(d>0)||d>8)return null;out.push({s,f,d,m:OPEN[s-1]+f})}
+  return out.length?out:null;
+}
+function randPhrase(){
+  const box=[[6,5],[6,8],[5,5],[5,7],[4,5],[4,7],[3,5],[3,7],[2,5],[2,8],[1,5],[1,8]],n=rand(3,5),out=[];let i=rand(2,9);
+  for(let k=0;k<n;k++){out.push({s:box[i][0],f:box[i][1],d:k===n-1?2:1,m:OPEN[box[i][0]-1]+box[i][1]});
+    let j;do{j=Math.max(0,Math.min(11,i+pick([-3,-2,-1,1,2,3])))}while(j===i);i=j}
+  return out;
+}
+const lk={cur:null,notes:[],idx:0,miss:0,phase:'idle'};
+const tabEl=$('#tab'),sel=$('#lkSel');
+function lkOptions(){
+  sel.innerHTML='';const add=(L,grp)=>{const o=document.createElement('option');o.value=L.id;o.textContent=L.name+(L.tag?' · '+L.tag:'');grp.appendChild(o)};
+  LICKS.forEach(L=>add(L,sel));
+  if(custom.length){const g=document.createElement('optgroup');g.label='Eigene Licks';custom.forEach(L=>add(L,g));sel.appendChild(g)}
+  if(!allLicks().some(L=>L.id===S.lick))S.lick=LICKS[0].id;sel.value=S.lick;
+}
+function lkLoad(){
+  stopAll();stopListen();
+  const L=allLicks().find(x=>x.id===S.lick)||LICKS[0];lk.cur=L;
+  lk.notes=L.id==='rand'?randPhrase():(parseLick(L.n)||[]);lk.idx=0;lk.miss=0;lk.phase='idle';
+  $('#lkDel').hidden=!custom.includes(L);$('#lkRoll').hidden=L.id!=='rand';
+  const a=lk.notes[0];$('#lkMeta').textContent=lk.notes.length+' Töne · erster Ton '+noteName(a.m)+' ('+where(a.s,a.f)+')';
+  setFb($('#lkFb'),'Tippe auf Vorspielen, hör zu und spiel den Lick danach Ton für Ton nach.');
+  lkRender();
+}
+function lkRender(){
+  const n=lk.notes,step=30,W=Math.max(tabEl.clientWidth||320,52+n.length*step),H=128,NS='http://www.w3.org/2000/svg';
+  const mk=(t,a,txt)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(txt!=null)e.textContent=txt;return e};
+  const svg=mk('svg',{viewBox:'0 0 '+W+' '+H,width:W,height:H,role:'img','aria-label':S.tab?'Tabulatur':'Töne ohne Tabulatur'});
+  if(S.tab)for(let s=1;s<=6;s++){const y=19+(s-1)*18;svg.append(mk('line',{x1:24,x2:W-6,y1:y,y2:y,class:'tl'}),mk('text',{x:8,y:y+4,class:'ts'},strName(s)))}
+  else svg.append(mk('line',{x1:24,x2:W-6,y1:64,y2:64,class:'tl'}));
+  n.forEach((o,i)=>{const x=46+i*step,g=mk('g',{class:'tn'});
+    if(S.tab){const y=19+(o.s-1)*18;g.append(mk('rect',{x:x-11,y:y-9,width:22,height:18,rx:4}),mk('text',{x:x,y:y+5,'text-anchor':'middle'},o.f))}
+    else g.append(mk('circle',{cx:x,cy:64,r:7}));
+    svg.appendChild(g)});
+  tabEl.innerHTML='';tabEl.appendChild(svg);lkMark(lk.phase==='listen'?lk.idx:-1);
+}
+function lkMark(cur,bad){
+  tabEl.querySelectorAll('.tn').forEach((g,i)=>{g.classList.toggle('ok',lk.phase!=='play'&&i<lk.idx);g.classList.toggle('cur',i===cur);g.classList.toggle('bad',i===cur&&!!bad)});
+  if(cur>=0)tabEl.scrollLeft=46+cur*30-tabEl.clientWidth/2;
+}
+function lkListen(){
+  lk.phase='listen';lk.idx=0;lk.miss=0;lkMark(0);
+  setFb($('#lkFb'),mic.on?'Jetzt du: spiel den Lick Ton für Ton.':'Jetzt du. Ohne Mikrofon kontrollierst du dich selbst, mit Mikrofon hakt die Seite jeden Ton ab.');
+  startListen(lkNote);
+}
+function lkPlay(){
+  const beat=60/S.bpm;let at=0;const list=lk.notes.map(o=>{const x={m:o.m,s:o.s,at:at,d:o.d*beat};at+=o.d*beat;return x});
+  lk.phase='play';lk.idx=0;setFb($('#lkFb'),'Hör zu …');lkMark(-1);
+  playSeq(list,{onStep:i=>lkMark(i),onEnd:lkListen});
+}
+function lkNote(m){
+  if(lk.phase!=='listen')return;const exp=lk.notes[lk.idx];
+  const same=mod12(m-exp.m)===0,hit=S.strict?m===exp.m:same;
+  if(hit){lk.idx++;
+    if(lk.idx>=lk.notes.length){lk.phase='done';stopListen();lkMark(-1);
+      setFb($('#lkFb'),lk.miss?'Geschafft, mit '+lk.miss+(lk.miss===1?' Fehlgriff.':' Fehlgriffen.'):'Geschafft, ohne Fehlgriff.','good');return}
+    lkMark(lk.idx);setFb($('#lkFb'),'Ton '+lk.idx+' von '+lk.notes.length+' stimmt.');return}
+  lk.miss++;lkMark(lk.idx,true);
+  setFb($('#lkFb'),same?'Richtiger Ton, aber die falsche Oktave.':'Gehört: '+noteName(m)+'. Ton '+(lk.idx+1)+' ist '+(S.tab?noteName(exp.m)+'.':'ein anderer.'),'bad');
+}
+sel.addEventListener('change',()=>{S.lick=sel.value;save();lkLoad()});
+$('#lkPlay').addEventListener('click',lkPlay);
+$('#lkGo').addEventListener('click',()=>{ensureCtx();stopAll();lkListen()});
+$('#lkRoll').addEventListener('click',lkLoad);
+$('#lkDel').addEventListener('click',()=>{custom=custom.filter(L=>L!==lk.cur);store.set('custom',custom);S.lick=LICKS[0].id;save();lkOptions();lkLoad()});
+const bpm=$('#lkBpm'),bpmOut=$('#lkBpmOut');bpm.value=S.bpm;bpmOut.textContent=S.bpm+' bpm';
+bpm.addEventListener('input',()=>{S.bpm=+bpm.value;bpmOut.textContent=S.bpm+' bpm';save()});
+const tabChk=$('#lkTab');tabChk.checked=S.tab;tabChk.addEventListener('change',()=>{S.tab=tabChk.checked;save();lkRender()});
+$('#lkForm').addEventListener('submit',e=>{
+  e.preventDefault();const err=$('#lkErr'),name=$('#lkName').value.trim()||'Eigener Lick',txt=$('#lkNotes').value;
+  if(!parseLick(txt)){err.hidden=false;err.textContent='Das kann ich nicht lesen. Schreib jeden Ton als Saite-Bund, zum Beispiel 6-5 6-8 5-5.';return}
+  err.hidden=true;const L={id:'c'+Date.now(),name:name,tag:'',n:txt.trim()};custom.push(L);store.set('custom',custom);
+  S.lick=L.id;save();$('#lkName').value='';$('#lkNotes').value='';lkOptions();lkLoad();
+});
+
+/* ---------- Einstellungen und Ansichten ---------- */
+[['#setStrict','strict'],['#setAuto','auto'],['#setGerman','german']].forEach(([id,k])=>{const c=$(id);c.checked=!!S[k];
+  c.addEventListener('change',()=>{S[k]=c.checked;save();if(k==='german'){plRender();lkOptions();lkLoad()}})});
+const VIEWS=['hoeren','spielen','licks'];
+function route(){
+  const h=location.hash.slice(1),v=VIEWS.includes(h)?h:'hoeren';
+  stopAll();stopListen();
+  VIEWS.forEach(x=>{$('#v-'+x).hidden=x!==v});
+  document.querySelectorAll('nav a').forEach(a=>{a.dataset.v===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+  micEl.hidden=v==='hoeren';
+  if(v==='licks')lkLoad();
+}
+addEventListener('hashchange',route);
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(!$('#v-licks').hidden)lkRender()},150)});
+earPaint();plRender();lkOptions();micUI();route();
+})();
+</script>
+</body>
+</html>
