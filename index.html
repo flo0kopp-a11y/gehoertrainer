@@ -257,7 +257,7 @@ footer p{margin:8px 0 0}
   <div class="opt"><span>Töne pro Lick höchstens</span><div class="seg" id="lkMax"></div></div>
   <label class="check"><input type="checkbox" id="lkTab"> Tabulatur anzeigen (aus = nach Gehör)</label>
   <label class="check"><input type="checkbox" id="lkClick"> Holzklick, wenn ein Ton stimmt</label>
-  <label class="check"><input type="checkbox" id="lkRedo"> Bei falschem Ton den ganzen Lick nochmal vorspielen</label>
+  <label class="check"><input type="checkbox" id="lkRedo"> Nach zwei Fehlgriffen am selben Ton wieder beim ersten Ton beginnen (dumpfer Schlag als Zeichen)</label>
   <details>
     <summary>Eigenen Lick eintragen</summary>
     <form class="form" id="lkForm">
@@ -427,6 +427,14 @@ function woodClick(){
   const t=ctx.currentTime+.01,g=ctx.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+.075);g.connect(master);
   [[2500,2380,1],[2760,2700,.45]].forEach(([f1,f2,v])=>{const o=ctx.createOscillator(),og=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+.06);og.gain.value=v;o.connect(og);og.connect(g);o.start(t);o.stop(t+.09)});
   E.mask=5;clickAt=performance.now();
+}
+/* Dumpfer Schlag: Zeichen für 'noch einmal von vorn'. Tief, aber so, dass ihn ein Handy-Lautsprecher noch wiedergibt. */
+function thud(){
+  if(!ctx)return;
+  const t=ctx.currentTime+.01,g=ctx.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.75,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.24);g.connect(master);
+  const o=ctx.createOscillator();o.type='triangle';o.frequency.setValueAtTime(230,t);o.frequency.exponentialRampToValueAtTime(105,t+.17);o.connect(g);o.start(t);o.stop(t+.27);
+  const len=Math.floor(ctx.sampleRate*.12),nb=ctx.createBuffer(1,len,ctx.sampleRate),d=nb.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+  const n=ctx.createBufferSource(),lp=ctx.createBiquadFilter(),ng=ctx.createGain();n.buffer=nb;lp.type='lowpass';lp.frequency.value=450;ng.gain.value=.5;n.connect(lp);lp.connect(ng);ng.connect(g);n.start(t);
 }
 function stopAll(){active.forEach(s=>{try{s.stop()}catch(e){}});active=[];timers.forEach(clearTimeout);timers=[]}
 function later(fn,ms){timers.push(setTimeout(fn,ms))}
@@ -964,7 +972,7 @@ function randPhrase(){
     let j;do{j=Math.max(0,Math.min(11,i+pick([-3,-2,-1,1,2,3])))}while(j===i);i=j}
   return out;
 }
-const lk={cur:null,notes:[],idx:0,miss:0,phase:'idle'};
+const lk={cur:null,notes:[],idx:0,miss:0,phase:'idle',bad:0,hold:false,rt:0};
 const tabEl=$('#tab'),sel=$('#lkSel');
 function lkOptions(){
   sel.innerHTML='';const add=(L,grp)=>{const o=document.createElement('option'),n=L.id==='rand'?0:(parseLick(L.n)||[]).length;o.value=L.id;o.textContent=L.name+(n?' ('+n+')':'');grp.appendChild(o)};
@@ -1001,7 +1009,7 @@ function lkMark(cur,bad){
   if(cur>=0)tabEl.scrollLeft=46+cur*30-tabEl.clientWidth/2;
 }
 function lkListen(){
-  lk.phase='listen';lk.idx=0;lk.miss=0;lkMark(0);
+  lk.phase='listen';lk.idx=0;lk.miss=0;lk.bad=0;lk.hold=false;clearTimeout(lk.rt);lkMark(0);
   setFb($('#lkFb'),mic.on?'Jetzt du: spiel den Lick Ton für Ton.':'Jetzt du. Ohne Mikrofon kontrollierst du dich selbst, mit Mikrofon hakt die Seite jeden Ton ab.');
   startListen(lkNote,()=>lk.phase==='listen'&&lk.notes[lk.idx]?lk.notes[lk.idx].m:-1);
 }
@@ -1011,20 +1019,25 @@ function lkPlay(){
   playSeq(list,{onStep:i=>lkMark(i),onEnd:lkListen});
 }
 function lkNote(m){
-  if(lk.phase!=='listen')return;const exp=lk.notes[lk.idx];
+  if(lk.phase!=='listen')return;
+  if(lk.hold){lkHold();return}
+  const exp=lk.notes[lk.idx];
   const same=mod12(m-exp.m)===0,hit=S.strict?m===exp.m:same;
-  if(hit){lk.idx++;woodClick();
+  if(hit){lk.idx++;lk.bad=0;woodClick();
     if(lk.idx>=lk.notes.length){lk.phase='done';stopListen();lkMark(-1);
       setFb($('#lkFb'),(lk.miss?'Geschafft, mit '+lk.miss+(lk.miss===1?' Fehlgriff.':' Fehlgriffen.'):'Geschafft, ohne Fehlgriff.')+(S.auto?' Gleich kommt der nächste Lick.':''),'good');
       if(S.auto)later(lkNext,2200);return}
     lkMark(lk.idx);setFb($('#lkFb'),'Ton '+lk.idx+' von '+lk.notes.length+' stimmt.');return}
   if(lk.idx>0&&mod12(m-lk.notes[lk.idx-1].m)===0)return;
   if(performance.now()-clickAt<300)return;
-  lk.miss++;lkMark(lk.idx,true);
+  lk.miss++;lk.bad++;lkMark(lk.idx,true);
   const msg=same?'Richtiger Ton, aber die falsche Oktave.':'Gehört: '+noteName(m)+'. Ton '+(lk.idx+1)+' ist '+(S.tab?noteName(exp.m)+'.':'ein anderer.');
-  if(S.redo){lk.phase='idle';pauseListen();setFb($('#lkFb'),msg+' Der Lick kommt noch einmal von vorn.','bad');later(lkPlay,1100);return}
-  setFb($('#lkFb'),msg,'bad');
+  /* Neustart-Option: erst der zweite Fehlgriff am selben Ton setzt zurück. Vorgespielt wird nur auf Knopfdruck. */
+  if(S.redo&&lk.bad>=2){const at=lk.idx+1;lk.idx=0;lk.bad=0;lk.hold=true;lkMark(0);lkHold();thud();
+    setFb($('#lkFb'),'Zwei Fehlgriffe bei Ton '+at+'. Fang wieder beim ersten Ton an. Mit Vorspielen hörst du den Lick noch einmal.','bad');return}
+  setFb($('#lkFb'),msg+(S.redo?' Versuch diesen Ton noch einmal.':''),'bad');
 }
+function lkHold(){clearTimeout(lk.rt);lk.rt=setTimeout(()=>{lk.hold=false;if(curView==='licks'&&lk.phase==='listen'&&lk.idx===0)setFb($('#lkFb'),'Jetzt wieder von vorn: spiel den ersten Ton.')},900)}
 function lkNext(){
   if(lk.cur&&lk.cur.id!=='rand'){const all=allLicks().filter(L=>L.id!=='rand'),k=all.indexOf(lk.cur);S.lick=all[(k+1)%all.length].id;sel.value=S.lick;save()}
   lkLoad();lkPlay();
