@@ -1135,29 +1135,36 @@ const tabChk=$('#lkTab');tabChk.checked=S.tab;tabChk.addEventListener('change',(
 /* Text-Tabulatur (sechs Zeilen) in die Schreibweise Saite-Bund umwandeln. Akkorde werden auf ihren höchsten Ton gekürzt. */
 function asciiToLick(txt){
   const strip=l=>l.replace(/^\s*(?:[A-Ha-h][#b]?)?\s*[|:]?/,m=>' '.repeat(m.length));
-  const isTab=l=>{const t=l.trim(),d=(t.match(/-/g)||[]).length;return t.length>=6&&d>=4&&d/t.length>.35};
+  const isTab=l=>{const t=l.trim(),d=(t.match(/-/g)||[]).length,ok=(t.match(/[-\d|:hpbrsx\/\\~^()<>\s]/gi)||[]).length;return t.length>=6&&d>=3&&ok/t.length>.85};
   const blocks=[];let cur=[];
   for(const raw of String(txt).replace(/\r/g,'').split('\n')){if(isTab(raw))cur.push(strip(raw));else{if(cur.length)blocks.push(cur);cur=[]}}
   if(cur.length)blocks.push(cur);
+  /* Eng geschriebene Tabs setzen Ziffern direkt nebeneinander (33222 sind fünf Töne). Zweistellige Bünde gelten nur,
+     wenn die Zahl 10 bis 24 ergibt und nichts auf enge Schreibweise deutet; 22 und, bei enger Schreibweise, 11 sind zwei Töne. */
+  const digits=/\d+/g;let tight=false;
+  for(const blk of blocks)for(const l of blk){let m;digits.lastIndex=0;while((m=digits.exec(l))){if(m[0].length>=3||(m[0].length===2&&+m[0]>24))tight=true}}
+  const split=run=>{const n=run.length;if(n===1)return[run];
+    if(n===2){const v=+run;return v<10||v>24||run==='22'||(run[0]===run[1]&&tight)?[run[0],run[1]]:[run]}
+    if(n%2===0){const prs=run.match(/../g);if(prs.every(x=>+x>=10&&+x<=24)&&!prs.every(x=>x[0]===x[1]))return prs}
+    return run.split('')};
   const notes=[];let chords=0;
   for(const blk of blocks)for(let o=0;o+6<=blk.length;o+=6){
     const ev=[];
-    for(let s=1;s<=6;s++){const l=blk[o+s-1];for(let i=0;i<l.length;i++){const c=l.charCodeAt(i);if(c<48||c>57)continue;
-      let f=c-48,col=i;const c2=i+1<l.length?l.charCodeAt(i+1):0;if(c2>=48&&c2<=57&&f*10+(c2-48)<=24){f=f*10+(c2-48);i++}
-      ev.push({col:col,s:s,f:f,m:OPEN[s-1]+f})}}
+    for(let s=1;s<=6;s++){const l=blk[o+s-1];let m;digits.lastIndex=0;
+      while((m=digits.exec(l))){let col=m.index;for(const part of split(m[0])){const f=+part;ev.push({col:col,s:s,f:f,m:OPEN[s-1]+f});col+=part.length}}}
     ev.sort((a,b)=>a.col-b.col||b.m-a.m);
     const mel=[];for(const e of ev){if(mel.length&&mel[mel.length-1].col===e.col){chords++;continue}mel.push(e)}
     mel.forEach((e,i)=>{const gap=i+1<mel.length?mel[i+1].col-e.col:4;notes.push({s:e.s,f:e.f,d:Math.min(2,Math.max(.5,Math.round(gap/2)*.5))})});
   }
   if(!notes.length)return null;
   const cut=notes.slice(0,80);cut[cut.length-1].d=2;
-  return{text:cut.map(n=>n.s+'-'+n.f+(n.d!==.5?':'+n.d:'')).join(' '),n:cut.length,total:notes.length,chords:chords};
+  return{text:cut.map(n=>n.s+'-'+n.f+(n.d!==.5?':'+n.d:'')).join(' '),n:cut.length,total:notes.length,chords:chords,tight:tight};
 }
 $('#lkConv').addEventListener('click',()=>{
   const r=asciiToLick($('#lkAscii').value),msg=$('#lkConvMsg');msg.hidden=false;
   if(!r){msg.style.color='var(--bad)';msg.textContent='Ich finde keine Tabulatur. Füge sechs Zeilen untereinander ein, mit Bindestrichen und Bundzahlen, die hohe e-Saite oben.';return}
   $('#lkNotes').value=r.text;$('#lkErr').hidden=true;msg.style.color='';
-  msg.textContent=r.n+' Töne erkannt'+(r.total>r.n?' (auf die ersten 80 gekürzt)':'')+'. '+(r.chords?'Gleichzeitig klingende Töne wurden auf den höchsten gekürzt. ':'')+'Gib einen Namen ein und tippe auf Lick speichern.';
+  msg.textContent=r.n+' Töne erkannt'+(r.total>r.n?' (auf die ersten 80 gekürzt)':'')+'. '+(r.chords?'Gleichzeitig klingende Töne wurden auf den höchsten gekürzt. ':'')+(r.tight?'Eng geschriebene Ziffern habe ich als einzelne Töne gelesen; Zahlen von 10 bis 24 gelten als ein Bund. Prüfe die Zeile oben. ':'')+'Gib einen Namen ein und tippe auf Lick speichern.';
 });
 $('#lkForm').addEventListener('submit',e=>{
   e.preventDefault();const err=$('#lkErr'),name=$('#lkName').value.trim()||'Eigener Lick',txt=$('#lkNotes').value;
