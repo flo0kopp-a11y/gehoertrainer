@@ -144,6 +144,7 @@ summary{cursor:pointer;font-weight:500;padding:6px 0}
 .trl .chip{justify-self:end;padding:2px 8px;border-radius:999px;border:1.5px solid var(--line);font-size:12px;color:var(--muted)}
 .trl .chip.c0{border-color:var(--bad);color:var(--bad)} .trl .chip.c1{border-color:var(--brass);color:var(--brass-ink)} .trl .chip.c2{border-color:var(--good);color:var(--good)}
 .trl .mix{grid-column:1/-1;font-size:13px;color:var(--muted)}
+.trl .tr.lt{grid-template-columns:minmax(0,1fr) auto auto}
 </style>
 <section class="view" id="v-hoeren">
   <p class="score" id="earScore">10 Fragen · 100 Punkte pro richtiger Antwort</p>
@@ -255,9 +256,16 @@ footer p{margin:8px 0 0}
   </div>
   <div class="tempo"><label for="lkBpm">Tempo</label><input type="range" id="lkBpm" min="40" max="140" step="5"><output id="lkBpmOut" for="lkBpm"></output></div>
   <div class="opt"><span>Töne pro Lick höchstens</span><div class="seg" id="lkMax"></div></div>
+  <div class="opt"><span>Nächster Lick</span><div class="seg" id="lkOrder"></div></div>
   <label class="check"><input type="checkbox" id="lkTab"> Tabulatur anzeigen (aus = nach Gehör)</label>
   <label class="check"><input type="checkbox" id="lkClick"> Holzklick, wenn ein Ton stimmt</label>
   <label class="check"><input type="checkbox" id="lkRedo"> Nach zwei Fehlgriffen am selben Ton wieder beim ersten Ton beginnen (dumpfer Schlag als Zeichen)</label>
+  <details id="ltBox">
+    <summary id="ltSum">Trainer: Tonfolgen zum Üben</summary>
+    <p class="meta" style="padding-top:6px">Die Seite merkt sich jede Tonfolge, die du mit Mikrofon gespielt hast. Was nicht sauber lief, kommt im Trainer öfter wieder, gemischt mit anderen Licks derselben Gruppe.</p>
+    <div class="trl" id="ltList"></div>
+    <button class="btn ghost small" id="ltReset" type="button" style="margin-top:10px">Trainer-Stand der Licks zurücksetzen</button>
+  </details>
   <details>
     <summary>Eigenen Lick eintragen</summary>
     <form class="form" id="lkForm">
@@ -334,7 +342,7 @@ footer p{margin:8px 0 0}
     <p>Kein Ton am iPhone? Lautstärke mit den Seitentasten hochdrehen, während ein Ton spielt, und prüfen, ob ein Bluetooth-Kopfhörer verbunden ist. Hilft das nicht, startet dieser Knopf die Tonausgabe neu und spielt einen Testton.</p>
     <button class="btn ghost small" id="setAudio" type="button">Ton neu starten und testen</button>
     <p>Die Tonerkennung braucht das Mikrofon und funktioniert, wenn die Seite direkt in Safari über https geöffnet ist. Sie reagiert auf jeden neuen Anschlag und erkennt einzelne Töne, keine Akkorde. Lege das iPhone nah an die Gitarre oder den Verstärker und tippe einmal auf Kalibrieren: Die Seite misst dann das Raumgeräusch und alle sechs leeren Saiten und stellt sich auf Lautstärke und Stimmung deiner Gitarre ein. Hinter dem erkannten Ton steht die Abweichung in Cent, wenn eine Saite verstimmt ist.</p>
-    <p>Eigene Licks, Einstellungen, Trainer-Stand und Bestenlisten bleiben nur in diesem Browser gespeichert.</p>
+    <p>Eigene Licks, Einstellungen, beide Trainer-Stände und Bestenlisten bleiben nur in diesem Browser gespeichert.</p>
     <p>Gitarrenklänge: FluidR3 GM SoundFont von Frank Wen, aufbereitet im Projekt midi-js-soundfonts von Benjamin Gleitzman.</p>
   </details>
 </footer>
@@ -431,10 +439,10 @@ function woodClick(){
 /* Dumpfer Schlag: Zeichen für 'noch einmal von vorn'. Tief, aber so, dass ihn ein Handy-Lautsprecher noch wiedergibt. */
 function thud(){
   if(!ctx)return;
-  const t=ctx.currentTime+.01,g=ctx.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.75,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+.24);g.connect(master);
-  const o=ctx.createOscillator();o.type='triangle';o.frequency.setValueAtTime(230,t);o.frequency.exponentialRampToValueAtTime(105,t+.17);o.connect(g);o.start(t);o.stop(t+.27);
+  const t=ctx.currentTime+.01,g=ctx.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(1.1,t+.005);g.gain.exponentialRampToValueAtTime(.0001,t+.26);g.connect(master);
+  [['triangle',340,175,1],['sine',680,350,.35]].forEach(([type,f1,f2,v])=>{const o=ctx.createOscillator(),og=ctx.createGain();o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+.16);og.gain.value=v;o.connect(og);og.connect(g);o.start(t);o.stop(t+.28)});
   const len=Math.floor(ctx.sampleRate*.12),nb=ctx.createBuffer(1,len,ctx.sampleRate),d=nb.getChannelData(0);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
-  const n=ctx.createBufferSource(),lp=ctx.createBiquadFilter(),ng=ctx.createGain();n.buffer=nb;lp.type='lowpass';lp.frequency.value=450;ng.gain.value=.5;n.connect(lp);lp.connect(ng);ng.connect(g);n.start(t);
+  const n=ctx.createBufferSource(),lp=ctx.createBiquadFilter(),ng=ctx.createGain();n.buffer=nb;lp.type='lowpass';lp.frequency.value=900;ng.gain.value=.7;n.connect(lp);lp.connect(ng);ng.connect(g);n.start(t);
 }
 function stopAll(){active.forEach(s=>{try{s.stop()}catch(e){}});active=[];timers.forEach(clearTimeout);timers=[]}
 function later(fn,ms){timers.push(setTimeout(fn,ms))}
@@ -972,7 +980,43 @@ function randPhrase(){
     let j;do{j=Math.max(0,Math.min(11,i+pick([-3,-2,-1,1,2,3])))}while(j===i);i=j}
   return out;
 }
-const lk={cur:null,notes:[],idx:0,miss:0,phase:'idle',bad:0,hold:false,rt:0};
+const lk={cur:null,notes:[],idx:0,miss:0,phase:'idle',bad:0,hold:false,rt:0,start:0,full:0,key:null,resets:0};
+/* Lick-Trainer: Lernstand je Tonfolge (Lick, Startton, Länge), Stufe 0 bis 4. */
+let LT=store.get('lkTrainer',{});if(!LT||typeof LT!=='object'||Array.isArray(LT))LT={};
+if(!['trainer','reihe'].includes(S.lkOrder))S.lkOrder='trainer';
+const lenCache=new Map();
+const fullLen=L=>{if(!lenCache.has(L.n))lenCache.set(L.n,(parseLick(L.n)||[]).length);return lenCache.get(L.n)};
+const segLen=L=>S.maxN?Math.min(S.maxN,fullLen(L)):fullLen(L);
+const poolOf=L=>allLicks().filter(x=>x.id!=='rand'&&(custom.includes(L)?custom.includes(x):x.tag===L.tag&&!custom.includes(x)));
+function ltWeak(pool){
+  const out=[];for(const k in LT){const t=LT[k],x=/^(.*)@(\d+)\+(\d+)$/.exec(k);if(!x||!t||!(t.n>0)||t.box>1)continue;
+    const L=pool.find(y=>y.id===x[1]);if(L&&+x[3]===segLen(L)&&+x[2]+ +x[3]<=fullLen(L))out.push({L:L,st:+x[2],len:+x[3],t:t,key:k})}
+  return out.sort((a,b)=>a.t.box-b.t.box||b.t.t-a.t.t);
+}
+function lkRecord(clean){
+  if(!lk.key)return;const t=LT[lk.key]&&typeof LT[lk.key].box==='number'?LT[lk.key]:(LT[lk.key]={box:2,n:0,ok:0,t:0});
+  t.n++;t.t=Date.now();if(clean){t.ok++;t.box=Math.min(4,t.box+1)}else t.box=lk.miss>2||lk.resets?0:Math.max(0,t.box-1);
+  const ks=Object.keys(LT);if(ks.length>400)ks.sort((a,b)=>LT[a].t-LT[b].t).slice(0,ks.length-400).forEach(k=>delete LT[k]);
+  store.set('lkTrainer',LT);ltRender();
+}
+function ltPick(){
+  const cur=lk.cur;if(!cur||cur.id==='rand')return null;const pool=poolOf(cur);if(!pool.length)return null;
+  const weak=ltWeak(pool).filter(w=>w.key!==lk.key);
+  if(weak.length&&Math.random()<.55){let sum=0;weak.forEach(w=>sum+=w.t.box===0?3:2);let r=Math.random()*sum;for(const w of weak){r-=w.t.box===0?3:2;if(r<=0)return{L:w.L,st:w.st}}return{L:weak[0].L,st:weak[0].st}}
+  /* sonst etwas anderes aus der Gruppe: von drei zufälligen Ausschnitten den am wenigsten geübten */
+  let best=null;for(let i=0;i<3;i++){let L=pick(pool);if(pool.length>1&&L===cur)L=pick(pool);const st=rand(0,fullLen(L)-segLen(L)),t=LT[L.id+'@'+st+'+'+segLen(L)],n=t?t.n:0;if(!best||n<best.n)best={L:L,st:st,n:n}}
+  return best;
+}
+function ltRender(){
+  const el=$('#ltList');el.innerHTML='';const all=allLicks().filter(x=>x.id!=='rand'),weak=ltWeak(all);
+  weak.slice(0,10).forEach(w=>{const row=document.createElement('div');row.className='tr lt';
+    const a=document.createElement('span');a.textContent=w.L.name+(w.len<fullLen(w.L)?' · Töne '+(w.st+1)+' bis '+(w.st+w.len):'');
+    const n=document.createElement('span');n.className='num';n.textContent=w.t.ok+'/'+w.t.n+' sauber';
+    const b=document.createElement('button');b.type='button';b.className='btn ghost small';b.textContent='Üben';
+    b.addEventListener('click',()=>{S.lick=w.L.id;sel.value=S.lick;save();lkLoad(w.st);tabEl.scrollIntoView({block:'center'})});
+    row.append(a,n,b);el.appendChild(row)});
+  $('#ltSum').textContent='Trainer: '+(weak.length?weak.length+(weak.length===1?' Tonfolge':' Tonfolgen')+' zum Üben':'keine offenen Tonfolgen');
+}
 const tabEl=$('#tab'),sel=$('#lkSel');
 function lkOptions(){
   sel.innerHTML='';const add=(L,grp)=>{const o=document.createElement('option'),n=L.id==='rand'?0:(parseLick(L.n)||[]).length;o.value=L.id;o.textContent=L.name+(n?' ('+n+')':'');grp.appendChild(o)};
@@ -980,15 +1024,21 @@ function lkOptions(){
   if(custom.length){const g=document.createElement('optgroup');g.label='Eigene Licks';custom.forEach(L=>add(L,g));sel.appendChild(g)}
   if(!allLicks().some(L=>L.id===S.lick))S.lick=LICKS[0].id;sel.value=S.lick;
 }
-function lkLoad(){
+function lkLoad(st){
+  if(lk.phase==='listen'&&(lk.miss>0||lk.resets>0))lkRecord(false);
   stopAll();stopListen();
   const L=allLicks().find(x=>x.id===S.lick)||LICKS[0];lk.cur=L;
   const full=L.id==='rand'?randPhrase():(parseLick(L.n)||[]);
-  lk.notes=S.maxN&&full.length>S.maxN?full.slice(0,S.maxN):full;
-  if(lk.notes.length<full.length){const z=lk.notes[lk.notes.length-1];lk.notes[lk.notes.length-1]={s:z.s,f:z.f,m:z.m,d:Math.max(z.d,1.5)}}
-  lk.idx=0;lk.miss=0;lk.phase='idle';
-  $('#lkDel').hidden=!custom.includes(L);$('#lkRoll').hidden=L.id!=='rand';
-  const a=lk.notes[0];$('#lkMeta').textContent=(lk.notes.length<full.length?'Die ersten '+lk.notes.length+' von '+full.length+' Tönen':lk.notes.length+' Töne')+' · erster Ton '+noteName(a.m)+' ('+where(a.s,a.f)+')';
+  /* Bei begrenzter Tonzahl ein Ausschnitt: zufällig gewählt oder vom Trainer vorgegeben. */
+  let s0=0,len=full.length;
+  if(L.id!=='rand'&&S.maxN&&full.length>S.maxN){len=S.maxN;const top=full.length-len;s0=typeof st==='number'&&st>=0&&st<=top?st:rand(0,top)}
+  lk.notes=full.slice(s0,s0+len);lk.start=s0;lk.full=full.length;lk.key=L.id==='rand'?null:L.id+'@'+s0+'+'+len;
+  if(s0+len<full.length){const z=lk.notes[len-1];lk.notes[len-1]={s:z.s,f:z.f,m:z.m,d:Math.max(z.d,1.5)}}
+  lk.idx=0;lk.miss=0;lk.resets=0;lk.phase='idle';
+  const cutOut=len<full.length;
+  $('#lkDel').hidden=!custom.includes(L);$('#lkRoll').hidden=!(L.id==='rand'||cutOut);$('#lkRoll').textContent=cutOut?'Anderer Ausschnitt':'Neu würfeln';
+  const a=lk.notes[0],t=lk.key&&LT[lk.key];
+  $('#lkMeta').textContent=(cutOut?'Töne '+(s0+1)+' bis '+(s0+len)+' von '+full.length:len+' Töne')+' · erster Ton '+noteName(a.m)+' ('+where(a.s,a.f)+')'+(t&&t.n?' · bisher '+t.ok+' von '+t.n+' sauber':'');
   setFb($('#lkFb'),'Tippe auf Vorspielen, hör zu und spiel den Lick danach Ton für Ton nach.');
   lkRender();
 }
@@ -1009,11 +1059,13 @@ function lkMark(cur,bad){
   if(cur>=0)tabEl.scrollLeft=46+cur*30-tabEl.clientWidth/2;
 }
 function lkListen(){
-  lk.phase='listen';lk.idx=0;lk.miss=0;lk.bad=0;lk.hold=false;clearTimeout(lk.rt);lkMark(0);
+  if(lk.phase==='listen'&&(lk.miss>0||lk.resets>0))lkRecord(false);
+  lk.phase='listen';lk.idx=0;lk.miss=0;lk.resets=0;lk.bad=0;lk.hold=false;clearTimeout(lk.rt);lkMark(0);
   setFb($('#lkFb'),mic.on?'Jetzt du: spiel den Lick Ton für Ton.':'Jetzt du. Ohne Mikrofon kontrollierst du dich selbst, mit Mikrofon hakt die Seite jeden Ton ab.');
   startListen(lkNote,()=>lk.phase==='listen'&&lk.notes[lk.idx]?lk.notes[lk.idx].m:-1);
 }
 function lkPlay(){
+  if(lk.phase==='listen'&&(lk.miss>0||lk.resets>0)){lkRecord(false);lk.miss=0;lk.resets=0}
   const beat=60/S.bpm;let at=0;const list=lk.notes.map(o=>{const x={m:o.m,s:o.s,at:at,d:o.d*beat};at+=o.d*beat;return x});
   lk.phase='play';lk.idx=0;setFb($('#lkFb'),'Hör zu …');lkMark(-1);
   playSeq(list,{onStep:i=>lkMark(i),onEnd:lkListen});
@@ -1024,7 +1076,7 @@ function lkNote(m){
   const exp=lk.notes[lk.idx];
   const same=mod12(m-exp.m)===0,hit=S.strict?m===exp.m:same;
   if(hit){lk.idx++;lk.bad=0;woodClick();
-    if(lk.idx>=lk.notes.length){lk.phase='done';stopListen();lkMark(-1);
+    if(lk.idx>=lk.notes.length){lk.phase='done';stopListen();lkMark(-1);lkRecord(lk.miss===0&&!lk.resets);
       setFb($('#lkFb'),(lk.miss?'Geschafft, mit '+lk.miss+(lk.miss===1?' Fehlgriff.':' Fehlgriffen.'):'Geschafft, ohne Fehlgriff.')+(S.auto?' Gleich kommt der nächste Lick.':''),'good');
       if(S.auto)later(lkNext,2200);return}
     lkMark(lk.idx);setFb($('#lkFb'),'Ton '+lk.idx+' von '+lk.notes.length+' stimmt.');return}
@@ -1033,14 +1085,16 @@ function lkNote(m){
   lk.miss++;lk.bad++;lkMark(lk.idx,true);
   const msg=same?'Richtiger Ton, aber die falsche Oktave.':'Gehört: '+noteName(m)+'. Ton '+(lk.idx+1)+' ist '+(S.tab?noteName(exp.m)+'.':'ein anderer.');
   /* Neustart-Option: erst der zweite Fehlgriff am selben Ton setzt zurück. Vorgespielt wird nur auf Knopfdruck. */
-  if(S.redo&&lk.bad>=2){const at=lk.idx+1;lk.idx=0;lk.bad=0;lk.hold=true;lkMark(0);lkHold();thud();
+  if(S.redo&&lk.bad>=2){const at=lk.idx+1;lk.idx=0;lk.bad=0;lk.resets++;lk.hold=true;lkMark(0);lkHold();thud();
     setFb($('#lkFb'),'Zwei Fehlgriffe bei Ton '+at+'. Fang wieder beim ersten Ton an. Mit Vorspielen hörst du den Lick noch einmal.','bad');return}
   setFb($('#lkFb'),msg+(S.redo?' Versuch diesen Ton noch einmal.':''),'bad');
 }
 function lkHold(){clearTimeout(lk.rt);lk.rt=setTimeout(()=>{lk.hold=false;if(curView==='licks'&&lk.phase==='listen'&&lk.idx===0)setFb($('#lkFb'),'Jetzt wieder von vorn: spiel den ersten Ton.')},900)}
 function lkNext(){
-  if(lk.cur&&lk.cur.id!=='rand'){const all=allLicks().filter(L=>L.id!=='rand'),k=all.indexOf(lk.cur);S.lick=all[(k+1)%all.length].id;sel.value=S.lick;save()}
-  lkLoad();lkPlay();
+  if(lk.cur&&lk.cur.id==='rand'){lkLoad();lkPlay();return}
+  let nx=S.lkOrder==='trainer'?ltPick():null;
+  if(!nx){const all=allLicks().filter(L=>L.id!=='rand'),k=all.indexOf(lk.cur);nx={L:all[(k+1)%all.length]}}
+  S.lick=nx.L.id;sel.value=S.lick;save();lkLoad(nx.st);lkPlay();
 }
 sel.addEventListener('change',()=>{S.lick=sel.value;save();lkLoad()});
 $('#lkPlay').addEventListener('click',lkPlay);
@@ -1053,7 +1107,13 @@ if(![0,4,6,8,12].includes(S.maxN))S.maxN=0;
 if(typeof S.click!=='boolean')S.click=true;
 if(typeof S.redo!=='boolean')S.redo=false;
 [['#lkClick','click'],['#lkRedo','redo']].forEach(([id,k])=>{const c=$(id);c.checked=S[k];c.addEventListener('change',()=>{S[k]=c.checked;save()})});
-seg($('#lkMax'),[['4','4'],['6','6'],['8','8'],['12','12'],['0','alle']],()=>String(S.maxN),v=>{S.maxN=+v;lkLoad()});
+seg($('#lkMax'),[['4','4'],['6','6'],['8','8'],['12','12'],['0','alle']],()=>String(S.maxN),v=>{S.maxN=+v;lkLoad();ltRender()});
+seg($('#lkOrder'),[['trainer','Trainer'],['reihe','Der Reihe nach']],()=>S.lkOrder,v=>{S.lkOrder=v});
+let ltArm=0;
+$('#ltReset').addEventListener('click',e=>{
+  if(Date.now()-ltArm>4000){ltArm=Date.now();e.target.textContent='Wirklich zurücksetzen? Nochmal tippen';return}
+  ltArm=0;LT={};store.set('lkTrainer',LT);ltRender();e.target.textContent='Trainer-Stand der Licks zurücksetzen';
+});
 const tabChk=$('#lkTab');tabChk.checked=S.tab;tabChk.addEventListener('change',()=>{S.tab=tabChk.checked;save();lkRender()});
 $('#lkForm').addEventListener('submit',e=>{
   e.preventDefault();const err=$('#lkErr'),name=$('#lkName').value.trim()||'Eigener Lick',txt=$('#lkNotes').value;
@@ -1153,7 +1213,7 @@ function route(){
 }
 addEventListener('hashchange',route);
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(!$('#v-licks').hidden)lkRender()},150)});
-earPaint();plRender();hsRender();heRender();lkOptions();micUI();mtPaint();route();
+earPaint();plRender();hsRender();heRender();lkOptions();micUI();mtPaint();ltRender();route();
 try{ensureCtx()}catch(e){}
 })();
 </script>
