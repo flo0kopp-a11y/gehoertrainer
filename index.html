@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gitarren-Gehörtrainer</title>
-<meta name="claude:search" content="Gehörtrainer für Gitarre auf Deutsch. Man hört Intervalle im Gitarrenklang und benennt sie, wahlweise mit Zusatzschritten auf einem Griffbrett und Notennamen, wobei ein Trainer verwechselte Intervalle öfter wiederholt, spielt gesuchte Intervalle auf der eigenen Gitarre nach, beides in Runden mit Punkten und Bestenliste, und übt Licks mit Tabulatur. Mit Mikrofon erkennt die Seite die gespielten Töne. Dazu ein Stimmgerät mit Cent-Anzeige und ein Metronom mit Taktarten und Tempo-Tippen. Helles oder dunkles Layout mit Griffbrett im Kopf und fünf Reitern.">
+<meta name="claude:search" content="Gehörtrainer für Gitarre auf Deutsch. Man hört Intervalle im Gitarrenklang und benennt sie, wahlweise mit Zusatzschritten auf einem Griffbrett und Notennamen, wobei ein Trainer verwechselte Intervalle öfter wiederholt, spielt gesuchte Intervalle auf der eigenen Gitarre nach, beides in Runden mit Punkten und Bestenliste, und übt Licks mit Tabulatur. Mit Mikrofon erkennt die Seite die gespielten Töne. Dazu ein Stimmgerät mit Cent-Anzeige und ein Metronom mit Taktarten und Tempo-Tippen. Helles oder dunkles Layout mit fünf schmalen Reitern oben und Griffbrett-Grafik am Seitenende.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -20,7 +20,7 @@
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--paper);color:var(--ink);font:400 16px/1.45 var(--body);-webkit-text-size-adjust:100%}
-.wrap{max-width:520px;margin:0 auto;padding:20px 16px 48px;display:flex;flex-direction:column;gap:18px}
+.wrap{max-width:520px;margin:0 auto;padding:10px 16px 48px;display:flex;flex-direction:column;gap:18px}
 button,select,input{font:inherit;color:inherit}
 :focus-visible{outline:3px solid var(--brass);outline-offset:2px}
 [hidden]{display:none!important}
@@ -31,7 +31,8 @@ button,select,input{font:inherit;color:inherit}
 <div class="wrap">
 
 <style>
-header h1{font:800 clamp(34px,10.5vw,50px)/.95 var(--display);letter-spacing:-.02em;margin:0;text-wrap:balance}
+header{order:99;border-top:1px solid var(--line);padding-top:18px}
+header h1{font:800 clamp(26px,8vw,38px)/.95 var(--display);letter-spacing:-.02em;margin:0;text-wrap:balance}
 header p{margin:8px 0 14px;color:var(--muted);max-width:40ch}
 .neck{position:relative;height:66px;border-top:1px solid var(--line);border-bottom:1px solid var(--line);overflow:hidden}
 .neck i{position:absolute;top:0;bottom:0;width:2px;background:var(--line)}
@@ -48,8 +49,8 @@ header p{margin:8px 0 14px;color:var(--muted);max-width:40ch}
 </header>
 
 <style>
-nav{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
-nav a{padding:14px 1px;text-align:center;text-decoration:none;color:var(--muted);font:500 clamp(11px,3.4vw,14px) var(--display);white-space:nowrap;border-right:1px solid var(--line)}
+nav{display:grid;grid-template-columns:repeat(5,1fr);border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--surface)}
+nav a{padding:10px 1px;text-align:center;text-decoration:none;color:var(--muted);font:500 clamp(11px,3.4vw,14px) var(--display);white-space:nowrap;border-right:1px solid var(--line)}
 nav a:last-child{border-right:0}
 nav a[aria-current="page"]{background:var(--ink);color:var(--paper)}
 .mic{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;padding:10px 12px;border:1px dashed var(--line);border-radius:12px}
@@ -122,6 +123,10 @@ summary{cursor:pointer;font-weight:500;padding:6px 0}
 .board button.wrong .dot{display:flex;background:var(--bad);color:var(--paper)}
 .board .fl{grid-column:2/-1;height:26px;display:flex;align-items:center;padding-left:6px;font:600 13px var(--mono);white-space:nowrap}
 .board button:focus-visible{outline-offset:-3px}
+.brett .board button{height:30px}
+.brett .iv{min-height:46px;padding:4px}
+.brett .iv b{font-size:17px}
+.brett .iv span{font-size:11px}
 .trl{display:flex;flex-direction:column;padding-top:6px}
 .trl .tr{display:grid;grid-template-columns:minmax(0,1fr) 72px 3.2em 5.4em;align-items:center;gap:4px 8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
 .trl .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
@@ -132,7 +137,6 @@ summary{cursor:pointer;font-weight:500;padding:6px 0}
 .trl .mix{grid-column:1/-1;font-size:13px;color:var(--muted)}
 </style>
 <section class="view" id="v-hoeren">
-  <div class="opt"><span>Antwort</span><div class="seg" id="earAns"></div></div>
   <p class="score" id="earScore">10 Fragen · 100 Punkte pro richtiger Antwort</p>
   <p class="fb" id="earFb" aria-live="polite">Tippe auf Runde starten. Du hörst zwei Töne im Gitarrenklang und wählst das Intervall. Jede richtige Antwort bringt 100 Punkte.</p>
   <div class="row">
@@ -142,6 +146,7 @@ summary{cursor:pointer;font-weight:500;padding:6px 0}
   <div class="board" id="earBoard" hidden></div>
   <div class="grid" id="earGrid"></div>
   <div class="grid" id="earNotes" hidden></div>
+  <div class="opt"><span>Antwort</span><div class="seg" id="earAns"></div></div>
   <div class="opt"><span>Auswahl der Fragen</span><div class="seg" id="earPickSeg"></div></div>
   <div class="opt"><span>Fragen pro Runde</span><div class="seg" id="earRounds"></div></div>
   <div class="opt"><span>Richtung</span><div class="seg" id="earDir"></div></div>
@@ -314,7 +319,8 @@ footer p{margin:8px 0 0}
     <label class="check"><input type="checkbox" id="setStrict"> Oktavlage muss beim Nachspielen stimmen</label>
     <label class="check"><input type="checkbox" id="setAuto"> Automatisch weiter zur nächsten Aufgabe (Hören, Spielen, Licks)</label>
     <label class="check"><input type="checkbox" id="setGerman"> Deutsche Notennamen (H statt B)</label>
-    <p>Kein Ton am iPhone? Stummschalter an der Seite ausschalten und Lautstärke hochdrehen.</p>
+    <p>Kein Ton am iPhone? Lautstärke mit den Seitentasten hochdrehen, während ein Ton spielt, und prüfen, ob ein Bluetooth-Kopfhörer verbunden ist. Hilft das nicht, startet dieser Knopf die Tonausgabe neu und spielt einen Testton.</p>
+    <button class="btn ghost small" id="setAudio" type="button">Ton neu starten und testen</button>
     <p>Die Tonerkennung braucht das Mikrofon und funktioniert, wenn die Seite direkt in Safari über https geöffnet ist. Sie reagiert auf jeden neuen Anschlag und erkennt einzelne Töne, keine Akkorde. Lege das iPhone nah an die Gitarre oder den Verstärker. Hinter dem erkannten Ton steht die Abweichung in Cent, wenn eine Saite verstimmt ist.</p>
     <p>Eigene Licks, Einstellungen, Trainer-Stand und Bestenlisten bleiben nur in diesem Browser gespeichert.</p>
     <p>Gitarrenklänge: FluidR3 GM SoundFont von Frank Wen, aufbereitet im Projekt midi-js-soundfonts von Benjamin Gleitzman.</p>
@@ -368,7 +374,15 @@ function voice(m){
     if(best!=null)return{ab:set.bufs[best],rate:Math.pow(2,(m-best-(set.tune[best]||0)/100)/12),vol:.95}}
   const b=noteBuf(m);return{ab:b.ab,rate:b.rate,vol:1};
 }
+/* iPhone: Web-Audio schweigt bei stumm geschaltetem Gerät. Ein stilles, endlos laufendes Audio-Element hält die Wiedergabe offen. */
+let quiet=null;
+function unmute(){
+  try{if(navigator.audioSession&&!mic.on&&navigator.audioSession.type!=='playback')navigator.audioSession.type='playback'}catch(e){}
+  try{if(!quiet){quiet=document.createElement('audio');quiet.setAttribute('playsinline','');quiet.loop=true;quiet.src='data:audio/wav;base64,UklGRvQHAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YdAHAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA=='}
+    if(quiet.paused){const p=quiet.play();if(p&&p.catch)p.catch(()=>{})}}catch(e){}
+}
 function ensureCtx(){
+  unmute();
   if(!ctx){const AC=window.AudioContext||window.webkitAudioContext;ctx=new AC();master=ctx.createGain();master.gain.value=.9;master.connect(ctx.destination);loadSamples(S.sound);
     try{if(navigator.audioSession&&!mic.on)navigator.audioSession.type='playback'}catch(e){}}
   if(ctx.state!=='running'){try{const p=ctx.resume();if(p&&p.catch)p.catch(()=>{})}catch(e){}}
@@ -569,9 +583,9 @@ function earPaint(){
   const g=ear.g;
   $('#earMain').textContent=!g||g.over?'Runde starten':ear.done?(g.i>=g.n?'Ergebnis zeigen':'Nächste Frage'):'Nochmal hören';
   $('#earAgain').hidden=!(ear.q&&ear.done);
-  const brett=S.ans==='brett',names=brett&&!!ear.q&&ear.step>=2;earGrid.hidden=names;noteGrid.hidden=!names;board.hidden=!brett;boardMark();
+  const brett=S.ans==='brett',names=brett&&!!ear.q&&ear.step>=2;earGrid.hidden=names;noteGrid.hidden=!names;board.hidden=!brett;$('#v-hoeren').classList.toggle('brett',brett);boardMark();
   trRender();
-  $('#earScore').textContent=!g?S.rounds+' Fragen · '+(brett?'je 25 Punkte für Intervall, Griffbrett und zwei Notennamen':'100 Punkte pro richtiger Antwort'):(g.over?'Runde beendet':'Frage '+g.i+' von '+g.n)+' · '+g.score+' Punkte · '+g.ok+(brett?' ganz':'')+' richtig';
+  $('#earScore').textContent=!g?S.rounds+' Fragen · '+(brett?'je 25 Punkte für Intervall, Griffbrett und zwei Notennamen':'100 Punkte pro richtiger Antwort'):(g.over?'Runde beendet':'Frage '+g.i+' von '+g.n)+' · '+g.score+' Punkte'+(brett?'':' · '+g.ok+' richtig');
 }
 function ivList(q,iv,at,k){
   if(q.dir==='zus')return[{m:q.root,at:at,d:1.7*k},{m:q.root+iv,at:at,d:1.7*k}];
@@ -954,6 +968,13 @@ seg($('#mtBeats'),[['2','2/4'],['3','3/4'],['4','4/4'],['6','6/8']],()=>String(S
 /* ---------- Einstellungen und Ansichten ---------- */
 [['#setStrict','strict'],['#setAuto','auto'],['#setGerman','german']].forEach(([id,k])=>{const c=$(id);c.checked=!!S[k];
   c.addEventListener('change',()=>{S[k]=c.checked;save();if(k==='german'){plRender();lkOptions();lkLoad();tnBuild();noteBuild();boardBuild(ear.q&&ear.q.start!=null?ear.q.start:0);boardMark()}})});
+$('#setAudio').addEventListener('click',()=>{
+  try{stopAll();mtStop();stopListen();if(ctx)ctx.close()}catch(e){}
+  ctx=null;master=null;cache.clear();for(const k in SMP)delete SMP[k];
+  if(mic.on){mic.on=false;mic.analyser=null;micUI()}
+  if(quiet){try{quiet.pause()}catch(e){}quiet=null}
+  ensureCtx();setTimeout(()=>playSeq([{m:57,at:0,d:1.2},{m:64,at:.5,d:1.4}]),350);
+});
 seg($('#setSound'),[['steel','Akustikgitarre'],['clean','E-Gitarre'],['synth','Synthetisch']],()=>S.sound,v=>{S.sound=v;loadSamples(v)});
 const VIEWS=['hoeren','spielen','licks','tuner','metronom'];
 function route(){
