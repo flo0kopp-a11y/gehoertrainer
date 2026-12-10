@@ -106,8 +106,8 @@ summary{cursor:pointer;font-weight:500;padding:6px 0}
 .chips{display:flex;flex-wrap:wrap;gap:8px;padding-top:8px}
 .chips label{display:flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:999px;font-size:14px;background:var(--surface)}
 .chips input{accent-color:var(--brass);width:18px;height:18px;margin:0}
-.board{display:grid;grid-template-columns:22px repeat(6,1fr);border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:10px 12px 2px 4px}
-.board.nut{grid-template-columns:22px .5fr repeat(5,1fr)}
+.board{display:grid;grid-template-columns:repeat(6,1fr);border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:10px 14px 2px 14px}
+.board.nut{grid-template-columns:.5fr repeat(5,1fr)}
 .board.idle{opacity:.4}
 .board.lock{pointer-events:none}
 .board .sl{display:flex;align-items:center;justify-content:center;font:400 12px var(--mono);color:var(--muted)}
@@ -121,7 +121,7 @@ summary{cursor:pointer;font-weight:500;padding:6px 0}
 .board button.ref .dot{display:flex;background:var(--brass);color:#1b1304}
 .board button.right .dot{display:flex;background:var(--good);color:var(--paper)}
 .board button.wrong .dot{display:flex;background:var(--bad);color:var(--paper)}
-.board .fl{grid-column:2/-1;height:26px;display:flex;align-items:center;padding-left:6px;font:600 13px var(--mono);white-space:nowrap}
+.board .fl{grid-column:1/-1;height:26px;display:flex;align-items:center;padding-left:6px;font:600 13px var(--mono);white-space:nowrap}
 .board button:focus-visible{outline-offset:-3px}
 .brett .board button{height:30px}
 .brett .iv{min-height:46px;padding:4px}
@@ -642,12 +642,12 @@ function brettQ(iv,dir){
 function boardBuild(start){
   board.innerHTML='';board.classList.toggle('nut',start===0);
   const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-  for(let s=1;s<=6;s++){board.appendChild(el('span','sl',strName(s)));
+  for(let s=1;s<=6;s++){
     for(let f=start;f<=start+5;f++){const b=el('button',(f===0?'open ':'')+(f===start&&start>0?'first ':'')+(s>=4?'w':''));b.type='button';b.dataset.s=s;b.dataset.f=f;
       b.style.setProperty('--w',[1.5,1.5,2,2.5,3,3.5][s-1]+'px');b.setAttribute('aria-label',where(s,f));b.appendChild(el('span','dot'));
       if((s===3&&[3,5,7,9,15,17].includes(f))||((s===2||s===4)&&f===12))b.appendChild(el('span','inl'));
       board.appendChild(b)}}
-  board.appendChild(el('span'));board.appendChild(el('span','fl',start===0?'0 = leere Saite':start+'. Bund'));
+  board.appendChild(el('span','fl',start===0?'0 = leere Saite':start+'. Bund'));
 }
 function boardMark(){
   const q=S.ans==='brett'&&ear.q&&ear.q.ref!=null?ear.q:null,st=ear.step;
