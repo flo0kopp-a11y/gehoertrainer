@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gitarren-Gehörtrainer</title>
-<meta name="claude:search" content="Gehörtrainer für Gitarre auf Deutsch. Man hört Intervalle im Gitarrenklang und benennt sie, spielt gesuchte Intervalle auf der eigenen Gitarre nach, beides in Runden mit Punkten und Bestenliste, und übt Licks mit Tabulatur. Mit Mikrofon erkennt die Seite die gespielten Töne. Dazu ein Stimmgerät mit Cent-Anzeige und ein Metronom mit Taktarten und Tempo-Tippen. Helles oder dunkles Layout mit Griffbrett im Kopf und fünf Reitern.">
+<meta name="claude:search" content="Gehörtrainer für Gitarre auf Deutsch. Man hört Intervalle im Gitarrenklang und benennt sie, wahlweise mit Zusatzschritten auf einem Griffbrett und Notennamen, wobei ein Trainer verwechselte Intervalle öfter wiederholt, spielt gesuchte Intervalle auf der eigenen Gitarre nach, beides in Runden mit Punkten und Bestenliste, und übt Licks mit Tabulatur. Mit Mikrofon erkennt die Seite die gespielten Töne. Dazu ein Stimmgerät mit Cent-Anzeige und ein Metronom mit Taktarten und Tempo-Tippen. Helles oder dunkles Layout mit Griffbrett im Kopf und fünf Reitern.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -105,23 +105,58 @@ summary{cursor:pointer;font-weight:500;padding:6px 0}
 .chips{display:flex;flex-wrap:wrap;gap:8px;padding-top:8px}
 .chips label{display:flex;align-items:center;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:999px;font-size:14px;background:var(--surface)}
 .chips input{accent-color:var(--brass);width:18px;height:18px;margin:0}
+.board{display:grid;grid-template-columns:22px repeat(6,1fr);border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:10px 12px 2px 4px}
+.board.nut{grid-template-columns:22px .5fr repeat(5,1fr)}
+.board.idle{opacity:.4}
+.board.lock{pointer-events:none}
+.board .sl{display:flex;align-items:center;justify-content:center;font:400 12px var(--mono);color:var(--muted)}
+.board button{position:relative;height:34px;border:0;border-right:2px solid var(--line);border-radius:0;background:transparent;padding:0;cursor:pointer}
+.board button::before{content:"";position:absolute;top:50%;left:0;right:-2px;height:var(--w,1.5px);transform:translateY(-50%);background:var(--muted)}
+.board button.w::before{background:var(--brass)}
+.board button.open{border-right:5px solid var(--ink)}
+.board button.first{border-left:2px solid var(--line)}
+.board .inl{position:absolute;left:50%;top:100%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:var(--line)}
+.board .dot{position:absolute;z-index:1;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;border-radius:50%;display:none;align-items:center;justify-content:center;font:600 11px var(--mono)}
+.board button.ref .dot{display:flex;background:var(--brass);color:#1b1304}
+.board button.right .dot{display:flex;background:var(--good);color:var(--paper)}
+.board button.wrong .dot{display:flex;background:var(--bad);color:var(--paper)}
+.board .fl{grid-column:2/-1;height:26px;display:flex;align-items:center;padding-left:6px;font:600 13px var(--mono);white-space:nowrap}
+.board button:focus-visible{outline-offset:-3px}
+.trl{display:flex;flex-direction:column;padding-top:6px}
+.trl .tr{display:grid;grid-template-columns:minmax(0,1fr) 72px 3.2em 5.4em;align-items:center;gap:4px 8px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+.trl .bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.trl .bar i{display:block;height:100%;background:var(--ink)}
+.trl .num{font:400 13px var(--mono);color:var(--muted);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.trl .chip{justify-self:end;padding:2px 8px;border-radius:999px;border:1.5px solid var(--line);font-size:12px;color:var(--muted)}
+.trl .chip.c0{border-color:var(--bad);color:var(--bad)} .trl .chip.c1{border-color:var(--brass);color:var(--brass-ink)} .trl .chip.c2{border-color:var(--good);color:var(--good)}
+.trl .mix{grid-column:1/-1;font-size:13px;color:var(--muted)}
 </style>
 <section class="view" id="v-hoeren">
+  <div class="opt"><span>Antwort</span><div class="seg" id="earAns"></div></div>
   <p class="score" id="earScore">10 Fragen · 100 Punkte pro richtiger Antwort</p>
   <p class="fb" id="earFb" aria-live="polite">Tippe auf Runde starten. Du hörst zwei Töne im Gitarrenklang und wählst das Intervall. Jede richtige Antwort bringt 100 Punkte.</p>
   <div class="row">
     <button class="btn" id="earMain" type="button">Runde starten</button>
     <button class="btn ghost" id="earAgain" type="button" hidden>Nochmal hören</button>
   </div>
+  <div class="board" id="earBoard" hidden></div>
   <div class="grid" id="earGrid"></div>
+  <div class="grid" id="earNotes" hidden></div>
+  <div class="opt"><span>Auswahl der Fragen</span><div class="seg" id="earPickSeg"></div></div>
   <div class="opt"><span>Fragen pro Runde</span><div class="seg" id="earRounds"></div></div>
   <div class="opt"><span>Richtung</span><div class="seg" id="earDir"></div></div>
   <details>
     <summary>Welche Intervalle abfragen?</summary>
     <div class="chips" id="ivChips"></div>
   </details>
+  <details id="trBox">
+    <summary id="trSum">Trainer: dein Stand je Intervall</summary>
+    <p class="meta" style="padding-top:6px">Der Trainer bringt Intervalle, die du verwechselst, öfter und schon nach zwei anderen Fragen wieder. Sichere Intervalle bleiben dabei, kommen aber seltener. Die Balken zeigen die Treffer deiner letzten zehn Antworten.</p>
+    <div class="trl" id="trList"></div>
+    <button class="btn ghost small" id="trReset" type="button" style="margin-top:10px">Trainer-Stand zurücksetzen</button>
+  </details>
   <div class="hs">
-    <h2>Bestenliste · <span id="heN">10</span> Fragen</h2>
+    <h2>Bestenliste · <span id="heN">10</span> Fragen<span id="heKind"></span></h2>
     <table id="heTab"><thead><tr><th>Platz</th><th>Punkte</th><th>Richtig</th><th>Zeit</th><th>Datum</th></tr></thead><tbody></tbody></table>
     <p class="meta" id="heEmpty">Noch keine Einträge. Spiel eine Runde zu Ende, dann steht sie hier.</p>
   </div>
@@ -277,11 +312,11 @@ footer p{margin:8px 0 0}
     <summary>Einstellungen und Hilfe</summary>
     <div class="opt"><span>Klang der vorgespielten Töne</span><div class="seg" id="setSound"></div></div>
     <label class="check"><input type="checkbox" id="setStrict"> Oktavlage muss beim Nachspielen stimmen</label>
-    <label class="check"><input type="checkbox" id="setAuto"> Nach richtiger Antwort, richtigem Ton oder Lick automatisch weiter</label>
+    <label class="check"><input type="checkbox" id="setAuto"> Automatisch weiter zur nächsten Aufgabe (Hören, Spielen, Licks)</label>
     <label class="check"><input type="checkbox" id="setGerman"> Deutsche Notennamen (H statt B)</label>
     <p>Kein Ton am iPhone? Stummschalter an der Seite ausschalten und Lautstärke hochdrehen.</p>
     <p>Die Tonerkennung braucht das Mikrofon und funktioniert, wenn die Seite direkt in Safari über https geöffnet ist. Sie reagiert auf jeden neuen Anschlag und erkennt einzelne Töne, keine Akkorde. Lege das iPhone nah an die Gitarre oder den Verstärker. Hinter dem erkannten Ton steht die Abweichung in Cent, wenn eine Saite verstimmt ist.</p>
-    <p>Eigene Licks, Einstellungen und die Bestenliste bleiben nur in diesem Browser gespeichert.</p>
+    <p>Eigene Licks, Einstellungen, Trainer-Stand und Bestenlisten bleiben nur in diesem Browser gespeichert.</p>
     <p>Gitarrenklänge: FluidR3 GM SoundFont von Frank Wen, aufbereitet im Projekt midi-js-soundfonts von Benjamin Gleitzman.</p>
   </details>
 </footer>
@@ -482,8 +517,44 @@ paintDirs.push(seg($('#plDirSeg'),[['auf','Aufwärts'],['ab','Abwärts'],['mix',
 seg($('#plTask'),[['ansage','Intervall wird genannt'],['gehoer','Nach Gehör']],()=>S.task,v=>{S.task=v;plRender()});
 
 /* ---------- Hören ---------- */
-const ear={q:null,done:false,g:null};
-const earGrid=$('#earGrid'),chips=$('#ivChips');
+const ear={q:null,done:false,g:null,count:0,retry:[],prev:0,step:0,tap:null,res:null};
+if(!['name','brett'].includes(S.ans))S.ans='name';
+const hk=()=>S.rounds+(S.ans==='brett'?'g':'');
+/* Trainer: Lernstand je Intervall (Stufe 0 bis 4). Fehler senken die Stufe und holen das Intervall bald zurück. */
+let TR=store.get('trainer',{});if(!TR||typeof TR!=='object'||Array.isArray(TR))TR={};
+if(!['trainer','zufall'].includes(S.pick))S.pick='trainer';
+function trGet(i){const t=TR[i];if(!t||typeof t.box!=='number'||!Array.isArray(t.last)||!t.conf||typeof t.conf!=='object')TR[i]={box:1,n:0,ok:0,last:[],conf:{}};return TR[i]}
+function earPick(){
+  ear.count++;
+  if(S.pick!=='trainer')return pick(S.ivs);
+  ear.retry=ear.retry.filter(r=>S.ivs.includes(r.iv));
+  const k=ear.retry.findIndex(r=>r.at<=ear.count&&r.iv!==ear.prev);
+  if(k>=0){const iv=ear.retry[k].iv;ear.retry.splice(k,1);return iv}
+  const W=[5,4,3,2,1.5];let sum=0;
+  const w=S.ivs.map(i=>{let x=W[Math.max(0,Math.min(4,trGet(i).box))];if(i===ear.prev)x*=.25;sum+=x;return x});
+  let r=Math.random()*sum;for(let j=0;j<w.length;j++){r-=w[j];if(r<=0)return S.ivs[j]}
+  return S.ivs[S.ivs.length-1];
+}
+function trNote(q,i,hit){
+  const t=trGet(q.iv);t.n++;t.last.push(hit?1:0);if(t.last.length>10)t.last.shift();
+  if(hit){t.ok++;t.box=Math.min(4,t.box+1)}
+  else{t.box=Math.max(0,t.box-2);if(i>=1&&i<=12&&i!==q.iv){t.conf[i]=(t.conf[i]||0)+1;const o=trGet(i);if(o.box>2)o.box--}
+    ear.retry=ear.retry.filter(r=>r.iv!==q.iv);ear.retry.push({iv:q.iv,at:ear.count+3})}
+  store.set('trainer',TR);
+}
+function trRender(){
+  const el=$('#trList');el.innerHTML='';let weak=0;
+  S.ivs.forEach(i=>{const t=trGet(i),n=t.last.length,ok=t.last.reduce((a,b)=>a+b,0),lvl=!t.n?-1:t.box<=1?0:t.box===2?1:2;if(lvl===0)weak++;
+    const row=document.createElement('div');row.className='tr';
+    const mk=(cls,txt)=>{const s=document.createElement('span');if(cls)s.className=cls;if(txt!=null)s.textContent=txt;row.appendChild(s);return s};
+    mk('',IVN[i]);const bar=mk('bar'),f=document.createElement('i');f.style.width=(n?ok/n*100:0)+'%';bar.appendChild(f);
+    mk('num',n?ok+'/'+n:'–');mk('chip'+(lvl<0?'':' c'+lvl),lvl<0?'neu':lvl===0?'üben':lvl===1?'wackelig':'sicher');
+    let ck=0,cv=1;for(const k in t.conf)if(t.conf[k]>cv){cv=t.conf[k];ck=+k}
+    if(ck&&IVN[ck])mk('mix','oft verwechselt mit: '+IVN[ck]);
+    el.appendChild(row)});
+  $('#trSum').textContent='Trainer: '+(weak?weak+(weak===1?' Intervall':' Intervalle')+' zum Üben':'dein Stand je Intervall');
+}
+const earGrid=$('#earGrid'),chips=$('#ivChips'),board=$('#earBoard'),noteGrid=$('#earNotes');
 for(let i=1;i<=12;i++){
   const b=document.createElement('button');b.type='button';b.className='iv';b.dataset.iv=i;
   const k=document.createElement('b');k.textContent=IVK[i];const sp=document.createElement('span');sp.textContent=IVN[i];b.append(k,sp);
@@ -494,11 +565,13 @@ for(let i=1;i<=12;i++){
   l.append(c,document.createTextNode(IVN[i]));chips.appendChild(l);
 }
 function earPaint(){
-  [...earGrid.children].forEach(b=>{const i=+b.dataset.iv;b.disabled=!S.ivs.includes(i);b.classList.remove('right','wrong')});
+  [...earGrid.children].forEach(b=>{b.disabled=!S.ivs.includes(+b.dataset.iv)});
   const g=ear.g;
   $('#earMain').textContent=!g||g.over?'Runde starten':ear.done?(g.i>=g.n?'Ergebnis zeigen':'Nächste Frage'):'Nochmal hören';
   $('#earAgain').hidden=!(ear.q&&ear.done);
-  $('#earScore').textContent=!g?S.rounds+' Fragen · 100 Punkte pro richtiger Antwort':(g.over?'Runde beendet':'Frage '+g.i+' von '+g.n)+' · '+g.score+' Punkte · '+g.ok+' richtig';
+  const brett=S.ans==='brett',names=brett&&!!ear.q&&ear.step>=2;earGrid.hidden=names;noteGrid.hidden=!names;board.hidden=!brett;boardMark();
+  trRender();
+  $('#earScore').textContent=!g?S.rounds+' Fragen · '+(brett?'je 25 Punkte für Intervall, Griffbrett und zwei Notennamen':'100 Punkte pro richtiger Antwort'):(g.over?'Runde beendet':'Frage '+g.i+' von '+g.n)+' · '+g.score+' Punkte · '+g.ok+(brett?' ganz':'')+' richtig';
 }
 function ivList(q,iv,at,k){
   if(q.dir==='zus')return[{m:q.root,at:at,d:1.7*k},{m:q.root+iv,at:at,d:1.7*k}];
@@ -506,37 +579,117 @@ function ivList(q,iv,at,k){
   return[{m:x,at:at,d:.8*k},{m:y,at:at+.85*k,d:1.5*k}];
 }
 function earPlay(){playSeq(ivList(ear.q,ear.q.iv,0,1))}
-function earStart(){ear.g={n:S.rounds,i:0,score:0,ok:0,t0:Date.now(),over:false};heRender();earNew()}
+function earStart(){ear.g={n:S.rounds,k:hk(),i:0,score:0,ok:0,t0:Date.now(),over:false};heRender();earNew()}
 function earFinish(){
   const g=ear.g;g.over=true;ear.done=true;stopAll();
   const e={s:g.score,m:g.ok,t:Math.round((Date.now()-g.t0)/1000),d:Date.now()};
-  const list=Array.isArray(HE[g.n])?HE[g.n]:[];list.push(e);list.sort((x,y)=>y.s-x.s||x.t-y.t);const rank=list.indexOf(e)+1;
-  HE[g.n]=list.slice(0,5);store.set('hsEar',HE);
+  const list=Array.isArray(HE[g.k])?HE[g.k]:[];list.push(e);list.sort((x,y)=>y.s-x.s||x.t-y.t);const rank=list.indexOf(e)+1;
+  HE[g.k]=list.slice(0,5);store.set('hsEar',HE);
   earPaint();
   setFb($('#earFb'),'Fertig: '+g.score+' von '+g.n*100+' Punkten, '+g.ok+' von '+g.n+' richtig, '+fmtTime(e.t)+' Minuten. '+(rank===1?'Das ist dein neuer Bestwert.':rank<=5?'Platz '+rank+' in deiner Bestenliste.':'Diesmal nicht unter den besten fünf.'),'good');
-  if(g.n===S.rounds)heRender(e);
+  if(g.k===hk())heRender(e);
 }
 function earNew(){
   const g=ear.g;if(!g||g.over){earStart();return}
   if(g.i>=g.n){earFinish();return}
   g.i++;
-  ear.q={iv:pick(S.ivs),dir:S.dir==='mix'?pick(['auf','ab','zus']):S.dir,root:rand(45,64)};ear.done=false;
-  earPaint();setFb($('#earFb'),'Welches Intervall hörst du?');earPlay();
+  const iv=earPick(),dir=S.dir==='mix'?pick(['auf','ab','zus']):S.dir;
+  if(S.ans==='brett'){ear.q=brettQ(iv,dir);boardBuild(ear.q.start)}
+  else ear.q={iv,dir,root:rand(45,64)};
+  ear.done=false;ear.step=0;ear.tap=null;ear.res=null;ear.prev=iv;earClear();
+  earPaint();setFb($('#earFb'),S.ans==='brett'?'Welches Intervall hörst du? Danach zeigst du es auf dem Griffbrett.':'Welches Intervall hörst du?');earPlay();
 }
 function earAnswer(i){
-  const q=ear.q,g=ear.g;if(!q||!g||ear.done)return;ear.done=true;
+  const q=ear.q,g=ear.g;if(!q||!g||ear.done)return;
+  if(S.ans==='brett'){brettName(i);return}
+  ear.done=true;
   const lo=noteName(q.root),hi=noteName(q.root+q.iv),pair=q.dir==='ab'?hi+' → '+lo:q.dir==='zus'?lo+' + '+hi:lo+' → '+hi;
   const hit=i===q.iv;if(hit){g.ok++;g.score+=100}
+  trNote(q,i,hit);
   earPaint();
   earGrid.children[q.iv-1].classList.add('right');if(!hit)earGrid.children[i-1].classList.add('wrong');
   const done=()=>setFb($('#earFb'),hit?'Richtig: '+IVN[q.iv]+' ('+pair+').':'Das war '+art(q.iv)+' '+IVN[q.iv]+' ('+pair+'), nicht '+art(i)+' '+IVN[i]+'.',hit?'good':'bad');
   if(hit){done();if(S.auto)later(earNew,1500);return}
   const wrong=ivList(q,i,0,.7),t=q.dir==='zus'?1.9:2.3;
   setFb($('#earFb'),'Deine Antwort, '+art(i)+' '+IVN[i]+', klingt so …','bad');
-  playSeq(wrong.concat(ivList(q,q.iv,t,1)),{onStep:n=>{if(n===2)setFb($('#earFb'),'… und so klingt '+art(q.iv)+' richtige '+IVN[q.iv]+'.','bad')},onEnd:done});
+  playSeq(wrong.concat(ivList(q,q.iv,t,1)),{onStep:n=>{if(n===2)setFb($('#earFb'),'… und so klingt '+art(q.iv)+' richtige '+IVN[q.iv]+'.','bad')},onEnd:()=>{done();if(S.auto)later(earNew,2200)}});
 }
+/* Zusatzmodus Griffbrett: 1. Intervall benennen, 2. zweiten Ton auf dem Griffbrett tippen, 3. beide Notennamen wählen.
+   Gezeigt wird ein Ausschnitt von sechs Bünden, hohe e-Saite oben; nur der erste sichtbare Bund ist beschriftet. */
+function earClear(){for(const b of earGrid.children)b.classList.remove('right','wrong');for(const b of noteGrid.children)b.classList.remove('right','wrong')}
+function brettQ(iv,dir){
+  const dn=dir==='ab';let q=null;
+  for(let n=0;n<400&&!q;n++){
+    const start=pick([0,3,5,7,9,12]),s=dn?pick([1,2,3,4]):pick([6,5,4,3]),f=start+rand(0,5),ref=OPEN[s-1]+f,tgt=dn?ref-iv:ref+iv;
+    for(let t=1;t<=6;t++){const tf=tgt-OPEN[t-1];if(tf>=start&&tf<=start+5&&!(t===s&&tf===f)){q={iv,dir,root:dn?tgt:ref,rs:s,rf:f,ref,tgt,start};break}}
+  }
+  return q||{iv,dir,root:45,rs:6,rf:5,ref:45,tgt:45+iv,start:0};
+}
+function boardBuild(start){
+  board.innerHTML='';board.classList.toggle('nut',start===0);
+  const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+  for(let s=1;s<=6;s++){board.appendChild(el('span','sl',strName(s)));
+    for(let f=start;f<=start+5;f++){const b=el('button',(f===0?'open ':'')+(f===start&&start>0?'first ':'')+(s>=4?'w':''));b.type='button';b.dataset.s=s;b.dataset.f=f;
+      b.style.setProperty('--w',[1.5,1.5,2,2.5,3,3.5][s-1]+'px');b.setAttribute('aria-label',where(s,f));b.appendChild(el('span','dot'));
+      if((s===3&&[3,5,7,9,15,17].includes(f))||((s===2||s===4)&&f===12))b.appendChild(el('span','inl'));
+      board.appendChild(b)}}
+  board.appendChild(el('span'));board.appendChild(el('span','fl',start===0?'0 = leere Saite':start+'. Bund'));
+}
+function boardMark(){
+  const q=S.ans==='brett'&&ear.q&&ear.q.ref!=null?ear.q:null,st=ear.step;
+  board.classList.toggle('idle',!q||st===0);board.classList.toggle('lock',!q||st!==1);
+  for(const b of board.querySelectorAll('button')){const s=+b.dataset.s,f=+b.dataset.f,m=OPEN[s-1]+f;let ref=false,right=false,wrong=false;
+    if(q){ref=s===q.rs&&f===q.rf;right=!ref&&st>=2&&m===q.tgt;wrong=!ref&&!right&&st>=2&&!!ear.tap&&ear.tap.s===s&&ear.tap.f===f}
+    b.classList.toggle('ref',ref);b.classList.toggle('right',right);b.classList.toggle('wrong',wrong);
+    b.firstChild.textContent=(ref&&st>=3)||((right||wrong)&&st>=4)?noteName(m):''}
+}
+function noteBuild(){
+  noteGrid.innerHTML='';const fl=['','D♭','','E♭','','','G♭','','A♭','',S.german?'B':'B♭',''];
+  for(let pc=0;pc<12;pc++){const b=document.createElement('button');b.type='button';b.className='iv';
+    const k=document.createElement('b');k.textContent=noteName(pc);const sp=document.createElement('span');sp.textContent=fl[pc]||' ';b.append(k,sp);
+    b.addEventListener('click',()=>brettNote(pc));noteGrid.appendChild(b)}
+}
+function brettName(i){
+  const q=ear.q,fb=$('#earFb');if(ear.step!==0)return;
+  const hit=i===q.iv,up=q.tgt>q.ref;ear.res={iv:hit,pos:false,rn:false,tn:false};trNote(q,i,hit);ear.step=1;earPaint();
+  earGrid.children[q.iv-1].classList.add('right');if(!hit)earGrid.children[i-1].classList.add('wrong');
+  setFb(fb,(hit?'Richtig: '+IVN[q.iv]+'. ':'Das war '+art(q.iv)+' '+IVN[q.iv]+', nicht '+art(i)+' '+IVN[i]+'. ')+'Der Punkt auf dem Griffbrett ist der erste Ton. Tippe die Stelle, an der der zweite Ton liegt ('+IVN[q.iv]+' '+(up?'höher':'tiefer')+').',hit?'good':'bad');
+  if(!hit)playSeq(ivList(q,i,0,.7).concat(ivList(q,q.iv,q.dir==='zus'?1.9:2.3,1)));
+}
+function brettNote(pc){
+  const q=ear.q,g=ear.g,fb=$('#earFb');if(!q||!g||S.ans!=='brett'||ear.step<2||ear.step>3)return;
+  const first=ear.step===2,want=mod12(first?q.ref:q.tgt),hit=pc===want;
+  noteGrid.children[want].classList.remove('wrong');noteGrid.children[want].classList.add('right');
+  if(!hit&&!noteGrid.children[pc].classList.contains('right'))noteGrid.children[pc].classList.add('wrong');
+  if(first){ear.res.rn=hit;ear.step=3;earPaint();
+    setFb(fb,(hit?'Richtig, der erste Ton ist ':'Der erste Ton ist ')+noteName(q.ref)+'. Wähle jetzt den Namen des zweiten Tons.',hit?'good':'bad');return}
+  ear.res.tn=hit;ear.step=4;ear.done=true;
+  const r=ear.res,pts=25*((r.iv?1:0)+(r.pos?1:0)+(r.rn?1:0)+(r.tn?1:0));g.score+=pts;if(pts===100)g.ok++;
+  earPaint();
+  setFb(fb,(hit?'Richtig, der zweite Ton ist ':'Der zweite Ton ist ')+noteName(q.tgt)+'. '+noteName(q.ref)+' → '+noteName(q.tgt)+' ist '+art(q.iv)+' '+IVN[q.iv]+'. '+pts+' von 100 Punkten.',pts===100?'good':pts>=50?'':'bad');
+  playSeq(ivList(q,q.iv,0,1));if(S.auto)later(earNew,3200);
+}
+board.addEventListener('click',e=>{
+  const b=e.target.closest('button'),q=ear.q;if(!b||!q||S.ans!=='brett'||ear.step!==1)return;
+  const s=+b.dataset.s,f=+b.dataset.f,m=OPEN[s-1]+f,fb=$('#earFb');
+  if(s===q.rs&&f===q.rf){playSeq([{m:q.ref,at:0,d:1,s:s}]);return}
+  const hit=m===q.tgt;ear.tap={s:s,f:f};ear.res.pos=hit;ear.step=2;earPaint();
+  setFb(fb,(hit?'Richtig, dort liegt der zweite Ton. ':'Nicht ganz: Grün zeigt, wo der zweite Ton liegt. ')+'Wähle jetzt unten erst den Namen des ersten Tons, dann den des zweiten.',hit?'good':'bad');
+  playSeq(hit?[{m:m,at:0,d:1.1,s:s}]:[{m:m,at:0,d:.7,s:s},{m:q.tgt,at:.9,d:1.2}]);
+});
+noteBuild();boardBuild(0);
+seg($('#earAns'),[['name','Nur benennen'],['brett','Benennen + Griffbrett']],()=>S.ans,v=>{
+  if(v===S.ans)return;S.ans=v;stopAll();ear.g=null;ear.q=null;ear.done=false;ear.step=0;ear.tap=null;ear.res=null;earClear();boardBuild(0);earPaint();heRender();
+  setFb($('#earFb'),v==='brett'?'Tippe auf Runde starten. Du benennst das gehörte Intervall, tippst dann auf dem Griffbrett den zweiten Ton und wählst zum Schluss die Namen beider Töne. Jeder der vier Schritte bringt 25 Punkte.':'Tippe auf Runde starten. Du hörst zwei Töne im Gitarrenklang und wählst das Intervall. Jede richtige Antwort bringt 100 Punkte.');
+});
 $('#earMain').addEventListener('click',()=>{!ear.g||ear.g.over||ear.done?earNew():earPlay()});
 $('#earAgain').addEventListener('click',()=>earPlay());
+seg($('#earPickSeg'),[['trainer','Trainer'],['zufall','Zufall']],()=>S.pick,v=>{S.pick=v});
+let trArm=0;
+$('#trReset').addEventListener('click',e=>{
+  if(Date.now()-trArm>4000){trArm=Date.now();e.target.textContent='Wirklich zurücksetzen? Nochmal tippen';return}
+  trArm=0;TR={};ear.retry=[];store.set('trainer',TR);trRender();e.target.textContent='Trainer-Stand zurücksetzen';
+});
 
 /* ---------- Spielen: Runden mit Punkten und Bestenliste ---------- */
 const pl={q:null,done:false,g:null,rmiss:0};
@@ -545,15 +698,15 @@ let HS=store.get('hs',{});if(!HS||typeof HS!=='object'||Array.isArray(HS))HS={};
 const fmtTime=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const missTxt=n=>n+(n===1?' Fehlgriff':' Fehlgriffe');
 let HE=store.get('hsEar',{});if(!HE||typeof HE!=='object'||Array.isArray(HE))HE={};
-function hsFill(pre,all,mark){
-  const list=Array.isArray(all[S.rounds])?all[S.rounds]:[],tab=$('#'+pre+'Tab'),tb=tab.tBodies[0];
+function hsFill(pre,all,mark,key){
+  const list=Array.isArray(all[key])?all[key]:[],tab=$('#'+pre+'Tab'),tb=tab.tBodies[0];
   $('#'+pre+'N').textContent=S.rounds;tb.innerHTML='';tab.hidden=!list.length;$('#'+pre+'Empty').hidden=!!list.length;
   list.forEach((e,i)=>{const tr=document.createElement('tr');if(e===mark)tr.className='new';
     [i+1+'.',e.s+' / '+S.rounds*100,e.m,fmtTime(e.t),new Date(e.d).toLocaleDateString('de-AT',{day:'2-digit',month:'2-digit'})].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td)});
     tb.appendChild(tr)});
 }
-function hsRender(mark){hsFill('hs',HS,mark)}
-function heRender(mark){hsFill('he',HE,mark)}
+function hsRender(mark){hsFill('hs',HS,mark,S.rounds)}
+function heRender(mark){hsFill('he',HE,mark,hk());$('#heKind').textContent=S.ans==='brett'?' · Griffbrett':''}
 function plRender(){
   const q=pl.q,g=pl.g;if(q){
     $('#plRoot').textContent=noteName(q.root);$('#plWhere').textContent=where(q.s,q.f);
@@ -800,7 +953,7 @@ seg($('#mtBeats'),[['2','2/4'],['3','3/4'],['4','4/4'],['6','6/8']],()=>String(S
 
 /* ---------- Einstellungen und Ansichten ---------- */
 [['#setStrict','strict'],['#setAuto','auto'],['#setGerman','german']].forEach(([id,k])=>{const c=$(id);c.checked=!!S[k];
-  c.addEventListener('change',()=>{S[k]=c.checked;save();if(k==='german'){plRender();lkOptions();lkLoad();tnBuild()}})});
+  c.addEventListener('change',()=>{S[k]=c.checked;save();if(k==='german'){plRender();lkOptions();lkLoad();tnBuild();noteBuild();boardBuild(ear.q&&ear.q.start!=null?ear.q.start:0);boardMark()}})});
 seg($('#setSound'),[['steel','Akustikgitarre'],['clean','E-Gitarre'],['synth','Synthetisch']],()=>S.sound,v=>{S.sound=v;loadSamples(v)});
 const VIEWS=['hoeren','spielen','licks','tuner','metronom'];
 function route(){
