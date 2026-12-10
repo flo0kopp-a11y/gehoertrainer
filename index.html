@@ -254,6 +254,7 @@ footer p{margin:8px 0 0}
     <button class="btn ghost" id="lkGo" type="button">Ohne Vorspielen üben</button>
   </div>
   <div class="tempo"><label for="lkBpm">Tempo</label><input type="range" id="lkBpm" min="40" max="140" step="5"><output id="lkBpmOut" for="lkBpm"></output></div>
+  <div class="opt"><span>Töne pro Lick höchstens</span><div class="seg" id="lkMax"></div></div>
   <label class="check"><input type="checkbox" id="lkTab"> Tabulatur anzeigen (aus = nach Gehör)</label>
   <details>
     <summary>Eigenen Lick eintragen</summary>
@@ -879,20 +880,63 @@ const paintRounds=[];
 
 /* ---------- Licks ---------- */
 const LICKS=[
- {id:'pent-auf',name:'A-Moll-Pentatonik aufwärts',tag:'Grundlage',n:'6-5 6-8 5-5 5-7 4-5 4-7 3-5 3-7 2-5 2-8 1-5 1-8:2'},
- {id:'blues-run',name:'Blues-Lauf abwärts in A',tag:'Blues',n:'1-5 2-8 2-5 3-8 3-7 3-5 4-7:2'},
- {id:'turnaround',name:'Blues-Turnaround in E',tag:'Blues',n:'2-3:1 2-2:1 2-1:1 2-0:1 4-2:1 5-2:2'},
- {id:'dreier',name:'Pentatonik in Dreiergruppen',tag:'Rock',n:'1-8:.34 1-5:.33 2-8:.33 1-5:.34 2-8:.33 2-5:.33 2-8:.34 2-5:.33 3-7:.33 2-5:.34 3-7:.33 3-5:1.33'},
- {id:'boogie',name:'Boogie-Basslinie in A',tag:'Rock ’n’ Roll',n:'6-5 5-4 5-7 4-4 4-5 4-4 5-7 5-4'},
- {id:'country',name:'Country-Lick in G',tag:'Country',n:'4-5 4-7 3-3 3-4 2-3 2-5 1-3:2'},
- {id:'thelick',name:'The Lick in D-Moll',tag:'Jazz',n:'3-7 3-9 3-10 2-8 3-9:1 3-5 3-7:2'},
- {id:'em-open',name:'E-Moll-Pentatonik offen abwärts',tag:'Grundlage',n:'1-3 1-0 2-3 2-0 3-2 3-0 4-2:2'},
- {id:'am-arp',name:'A-Moll-Arpeggio',tag:'Grundlage',n:'4-7 3-5 2-5 1-5 2-5 3-5 4-7:2'},
- {id:'ode',name:'Ode an die Freude',tag:'Beethoven',n:'1-0:1 1-0:1 1-1:1 1-3:1 1-3:1 1-1:1 1-0:1 2-3:1 2-1:1 2-1:1 2-3:1 1-0:1 1-0:1.5 2-3:.5 2-3:2'},
- {id:'elise',name:'Für Elise, Anfang',tag:'Beethoven',n:'1-12 1-11 1-12 1-11 1-12 1-7 1-10 1-8 1-5:2'},
- {id:'romanze',name:'Spanische Romanze',tag:'Traditional',n:'1-7:1 1-7:1 1-7:1 1-7:1 1-5:1 1-3:1 1-3:1 1-2:1 1-0:1 1-0:1 1-3:1 1-7:1 1-12:1 1-12:1 1-12:1'},
- {id:'greensleeves',name:'Greensleeves',tag:'Traditional',n:'1-5:1 1-8:2 1-10:1 1-12:1.5 1-13:.5 1-12:1 1-10:2 1-7:1 1-3:1.5 1-5:.5 1-7:1 1-8:2 1-5:1 1-5:1.5 1-4:.5 1-5:1 1-7:2 1-4:1 1-0:3'},
- {id:'rand',name:'Zufallsphrase in A-Moll',tag:'Nach Gehör',n:''}
+ {id:"pent-auf",name:"A-Moll-Pentatonik aufwärts",tag:"Pentatonik",n:"6-5 6-8 5-5 5-7 4-5 4-7 3-5 3-7 2-5 2-8 1-5 1-8:2"},
+ {id:"pent-ab",name:"A-Moll-Pentatonik abwärts",tag:"Pentatonik",n:"1-8 1-5 2-8 2-5 3-7 3-5 4-7 4-5 5-7 5-5 6-8 6-5:2"},
+ {id:"em-open",name:"E-Moll-Pentatonik offen abwärts",tag:"Pentatonik",n:"1-3 1-0 2-3 2-0 3-2 3-0 4-2:2"},
+ {id:"em-12",name:"E-Moll-Pentatonik in der 12. Lage abwärts",tag:"Pentatonik",n:"1-15 1-12 2-15 2-12 3-14 3-12 4-14:2"},
+ {id:"a-dur-pent",name:"A-Dur-Pentatonik aufwärts",tag:"Pentatonik",n:"6-5 6-7 5-4 5-7 4-4 4-7 3-4 3-6 2-5 2-7 1-5:2"},
+ {id:"dreier",name:"Pentatonik in Dreiergruppen",tag:"Pentatonik",n:"1-8:.34 1-5:.33 2-8:.33 1-5:.34 2-8:.33 2-5:.33 2-8:.34 2-5:.33 3-7:.33 2-5:.34 3-7:.33 3-5:1.33"},
+ {id:"vierer",name:"Pentatonik in Vierergruppen aufwärts",tag:"Pentatonik",n:"6-5 6-8 5-5 5-7 6-8 5-5 5-7 4-5 5-5 5-7 4-5 4-7:2"},
+ {id:"pent-sprung",name:"Pentatonik mit Saitensprüngen",tag:"Pentatonik",n:"6-5 5-5 6-8 5-7 5-5 4-5 5-7 4-7:2"},
+ {id:"blues-run",name:"Blues-Lauf abwärts in A",tag:"Blues",n:"1-5 2-8 2-5 3-8 3-7 3-5 4-7:2"},
+ {id:"blues-kurz",name:"Kurzer Lick mit Blue Note",tag:"Blues",n:"3-5 3-7 3-8 3-7 3-5 4-7:2"},
+ {id:"blues-call",name:"Ruf-Lick in A",tag:"Blues",n:"4-7 3-5 3-7 3-5 4-7 4-5 4-7:2"},
+ {id:"blues-schluss",name:"Blues-Schlusslick in A",tag:"Blues",n:"1-5 2-8 2-5 3-7 3-5 4-7 4-5 4-7:2"},
+ {id:"blues-10",name:"Dur-Blues-Lick in der 10. Lage",tag:"Blues",n:"2-10 1-10 1-12 1-10 2-10 3-11 2-10:2"},
+ {id:"blues-e",name:"E-Blues-Tonleiter offen aufwärts",tag:"Blues",n:"6-0 6-3 5-0 5-1 5-2 4-0 4-2:2"},
+ {id:"blues-e-riff",name:"Tiefer Blues-Lick in E",tag:"Blues",n:"6-0:1 6-3 6-0 5-2 5-0 6-3 6-0:2"},
+ {id:"turnaround",name:"Blues-Turnaround in E",tag:"Blues",n:"2-3:1 2-2:1 2-1:1 2-0:1 4-2:1 5-2:2"},
+ {id:"walking",name:"Walking Bass in G",tag:"Blues",n:"6-3 5-2 4-0 4-2 4-3 4-2 4-0 5-2"},
+ {id:"rock-wechsel",name:"Rock-Lick mit Wechselton",tag:"Rock und Country",n:"2-8 1-5 2-8 1-5 2-8 2-5 3-7:2"},
+ {id:"boogie",name:"Boogie-Basslinie in A",tag:"Rock und Country",n:"6-5 5-4 5-7 4-4 4-5 4-4 5-7 5-4"},
+ {id:"boogie-e",name:"Boogie-Basslinie in E",tag:"Rock und Country",n:"6-0 6-4 5-2 5-4 5-5 5-4 5-2 6-4"},
+ {id:"funk-e",name:"Funk-Lick in E",tag:"Rock und Country",n:"4-2 3-0 3-2 3-0 4-2 4-0 4-2:2"},
+ {id:"offen-e",name:"Lauf über leere Saiten in E-Moll",tag:"Rock und Country",n:"5-0 5-2 4-0 4-2 3-0 3-2 4-2 4-0:2"},
+ {id:"country",name:"Country-Lick in G",tag:"Rock und Country",n:"4-5 4-7 3-3 3-4 2-3 2-5 1-3:2"},
+ {id:"g-run",name:"Bluegrass-Lauf in G",tag:"Rock und Country",n:"6-3 5-0 5-1 5-2 4-0 4-2 3-0:2"},
+ {id:"g-sechs",name:"Dur-Lick in G mit Sexte",tag:"Rock und Country",n:"3-0 2-0 2-3 1-0 1-3 1-0 2-3 2-0 3-0:2"},
+ {id:"thelick",name:"The Lick in D-Moll",tag:"Jazz",n:"3-7 3-9 3-10 2-8 3-9:1 3-5 3-7:2"},
+ {id:"zwei-fuenf",name:"II-V-I-Linie in C",tag:"Jazz",n:"4-0 4-3 3-2 2-1 2-0 3-0 4-2 5-3:2"},
+ {id:"bebop",name:"Bebop-Tonleiter abwärts in C",tag:"Jazz",n:"2-1 2-0 3-3 3-2 3-0 4-3 4-2 4-0 5-3:2"},
+ {id:"dorisch",name:"Dorischer Lick in A",tag:"Jazz",n:"3-5 3-7 2-5 2-7 2-8 2-7 2-5 3-7:2"},
+ {id:"mixo",name:"Mixolydischer Lauf in A",tag:"Jazz",n:"4-7 3-4 3-6 3-7 2-5 2-7 2-8 1-5:2"},
+ {id:"c-dur",name:"C-Dur-Tonleiter",tag:"Tonleitern und Arpeggien",n:"5-3 4-0 4-2 4-3 3-0 3-2 2-0 2-1:2"},
+ {id:"g-dur",name:"G-Dur-Tonleiter",tag:"Tonleitern und Arpeggien",n:"6-3 5-0 5-2 5-3 4-0 4-2 4-4 3-0:2"},
+ {id:"a-moll",name:"A-Moll-Tonleiter in der 5. Lage",tag:"Tonleitern und Arpeggien",n:"6-5 6-7 6-8 5-5 5-7 5-8 4-5 4-7:2"},
+ {id:"harm-moll",name:"Harmonisch Moll, spanischer Klang",tag:"Tonleitern und Arpeggien",n:"1-0 1-1 1-4 1-5 1-4 1-1 1-0:2"},
+ {id:"terzen",name:"C-Dur in Terzen",tag:"Tonleitern und Arpeggien",n:"5-3 4-2 4-0 4-3 4-2 3-0 4-3 3-2 3-0:2"},
+ {id:"am-arp",name:"A-Moll-Arpeggio",tag:"Tonleitern und Arpeggien",n:"4-7 3-5 2-5 1-5 2-5 3-5 4-7:2"},
+ {id:"c-arp",name:"C-Dur-Arpeggio",tag:"Tonleitern und Arpeggien",n:"5-3 4-2 3-0 2-1 1-0 2-1 3-0 4-2 5-3:2"},
+ {id:"em-arp",name:"E-Moll-Arpeggio über alle Saiten",tag:"Tonleitern und Arpeggien",n:"6-0 5-2 4-2 3-0 2-0 1-0:2"},
+ {id:"d-arp",name:"D-Dur-Arpeggio",tag:"Tonleitern und Arpeggien",n:"4-0 3-2 2-3 1-2 2-3 3-2 4-0:2"},
+ {id:"a7-arp",name:"A7-Arpeggio",tag:"Tonleitern und Arpeggien",n:"6-5 5-4 5-7 4-5 4-7:2"},
+ {id:"chromatik",name:"Chromatik-Übung 1-2-3-4",tag:"Technik",n:"6-5 6-6 6-7 6-8 5-5 5-6 5-7 5-8"},
+ {id:"oktaven",name:"Oktavsprünge",tag:"Technik",n:"6-5 4-7 5-5 3-7 4-5 2-8:2"},
+ {id:"quinten",name:"Quinten-Kette",tag:"Technik",n:"6-5 5-7 5-5 4-7 4-5 3-7:2"},
+ {id:"ode",name:"Beethoven: Ode an die Freude",tag:"Klassik",n:"1-0:1 1-0:1 1-1:1 1-3:1 1-3:1 1-1:1 1-0:1 2-3:1 2-1:1 2-1:1 2-3:1 1-0:1 1-0:1.5 2-3:.5 2-3:2"},
+ {id:"elise",name:"Beethoven: Für Elise",tag:"Klassik",n:"1-12 1-11 1-12 1-11 1-12 1-7 1-10 1-8 1-5:2"},
+ {id:"fuenfte",name:"Beethoven: 5. Sinfonie",tag:"Klassik",n:"3-0 3-0 3-0 4-1:2 4-3 4-3 4-3 4-0:2"},
+ {id:"nachtmusik",name:"Mozart: Eine kleine Nachtmusik",tag:"Klassik",n:"1-3:1 2-3 1-3:1 2-3 1-3 2-3 1-3 1-7 1-10:2"},
+ {id:"menuett",name:"Menuett in G aus dem Notenbüchlein",tag:"Klassik",n:"2-3:1 3-0 3-2 2-0 2-1 2-3:1 3-0:1 3-0:1"},
+ {id:"bergkoenig",name:"Grieg: In der Halle des Bergkönigs",tag:"Klassik",n:"5-2 5-4 4-0 4-2 4-4 4-0 4-4:1 4-3 5-4 4-3:1 4-2 5-3 4-2:1"},
+ {id:"kanon",name:"Pachelbel: Kanon, Basslinie",tag:"Klassik",n:"4-0:1 5-0:1 5-2:1 6-2:1 6-3:1 4-0:1 6-3:1 5-0:2"},
+ {id:"romanze",name:"Spanische Romanze",tag:"Klassik",n:"1-7:1 1-7:1 1-7:1 1-7:1 1-5:1 1-3:1 1-3:1 1-2:1 1-0:1 1-0:1 1-3:1 1-7:1 1-12:1 1-12:1 1-12:1"},
+ {id:"greensleeves",name:"Greensleeves",tag:"Volkslieder",n:"1-5:1 1-8:2 1-10:1 1-12:1.5 1-13:.5 1-12:1 1-10:2 1-7:1 1-3:1.5 1-5:.5 1-7:1 1-8:2 1-5:1 1-5:1.5 1-4:.5 1-5:1 1-7:2 1-4:1 1-0:3"},
+ {id:"entchen",name:"Alle meine Entchen",tag:"Volkslieder",n:"5-3 4-0 4-2 4-3 3-0:1 3-0:1 3-2 3-2 3-2 3-2 3-0:2"},
+ {id:"jakob",name:"Bruder Jakob",tag:"Volkslieder",n:"5-3:1 4-0:1 4-2:1 5-3:1 5-3:1 4-0:1 4-2:1 5-3:1 4-2:1 4-3:1 3-0:2"},
+ {id:"grace",name:"Amazing Grace",tag:"Volkslieder",n:"4-0:1 3-0:2 2-0 3-0 2-0:2 3-2:1 3-0:2 4-2:1 4-0:2"},
+ {id:"susanna",name:"Oh! Susanna",tag:"Volkslieder",n:"5-3 4-0 4-2:1 3-0:1 3-0:1.5 3-2 3-0:1 4-2:1 5-3:1.5 4-0 4-2:1 4-2:1 4-0:1 5-3:1 4-0:2"},
+ {id:"rand",name:"Zufallsphrase in A-Moll",tag:"Nach Gehör",n:""}
 ];
 let custom=store.get('custom',[]);if(!Array.isArray(custom))custom=[];
 const allLicks=()=>LICKS.concat(custom);
@@ -903,7 +947,7 @@ function parseLick(txt){
   return out.length?out:null;
 }
 function randPhrase(){
-  const box=[[6,5],[6,8],[5,5],[5,7],[4,5],[4,7],[3,5],[3,7],[2,5],[2,8],[1,5],[1,8]],n=rand(3,5),out=[];let i=rand(2,9);
+  const box=[[6,5],[6,8],[5,5],[5,7],[4,5],[4,7],[3,5],[3,7],[2,5],[2,8],[1,5],[1,8]],top=S.maxN?Math.min(S.maxN,8):5,n=rand(Math.min(3,top),top),out=[];let i=rand(2,9);
   for(let k=0;k<n;k++){out.push({s:box[i][0],f:box[i][1],d:k===n-1?2:1,m:OPEN[box[i][0]-1]+box[i][1]});
     let j;do{j=Math.max(0,Math.min(11,i+pick([-3,-2,-1,1,2,3])))}while(j===i);i=j}
   return out;
@@ -911,17 +955,20 @@ function randPhrase(){
 const lk={cur:null,notes:[],idx:0,miss:0,phase:'idle'};
 const tabEl=$('#tab'),sel=$('#lkSel');
 function lkOptions(){
-  sel.innerHTML='';const add=(L,grp)=>{const o=document.createElement('option');o.value=L.id;o.textContent=L.name+(L.tag?' · '+L.tag:'');grp.appendChild(o)};
-  LICKS.forEach(L=>add(L,sel));
+  sel.innerHTML='';const add=(L,grp)=>{const o=document.createElement('option'),n=L.id==='rand'?0:(parseLick(L.n)||[]).length;o.value=L.id;o.textContent=L.name+(n?' ('+n+')':'');grp.appendChild(o)};
+  let grp=null,tag='';LICKS.forEach(L=>{if(L.tag!==tag){tag=L.tag;grp=document.createElement('optgroup');grp.label=tag;sel.appendChild(grp)}add(L,grp)});
   if(custom.length){const g=document.createElement('optgroup');g.label='Eigene Licks';custom.forEach(L=>add(L,g));sel.appendChild(g)}
   if(!allLicks().some(L=>L.id===S.lick))S.lick=LICKS[0].id;sel.value=S.lick;
 }
 function lkLoad(){
   stopAll();stopListen();
   const L=allLicks().find(x=>x.id===S.lick)||LICKS[0];lk.cur=L;
-  lk.notes=L.id==='rand'?randPhrase():(parseLick(L.n)||[]);lk.idx=0;lk.miss=0;lk.phase='idle';
+  const full=L.id==='rand'?randPhrase():(parseLick(L.n)||[]);
+  lk.notes=S.maxN&&full.length>S.maxN?full.slice(0,S.maxN):full;
+  if(lk.notes.length<full.length){const z=lk.notes[lk.notes.length-1];lk.notes[lk.notes.length-1]={s:z.s,f:z.f,m:z.m,d:Math.max(z.d,1.5)}}
+  lk.idx=0;lk.miss=0;lk.phase='idle';
   $('#lkDel').hidden=!custom.includes(L);$('#lkRoll').hidden=L.id!=='rand';
-  const a=lk.notes[0];$('#lkMeta').textContent=lk.notes.length+' Töne · erster Ton '+noteName(a.m)+' ('+where(a.s,a.f)+')';
+  const a=lk.notes[0];$('#lkMeta').textContent=(lk.notes.length<full.length?'Die ersten '+lk.notes.length+' von '+full.length+' Tönen':lk.notes.length+' Töne')+' · erster Ton '+noteName(a.m)+' ('+where(a.s,a.f)+')';
   setFb($('#lkFb'),'Tippe auf Vorspielen, hör zu und spiel den Lick danach Ton für Ton nach.');
   lkRender();
 }
@@ -974,6 +1021,8 @@ $('#lkRoll').addEventListener('click',lkLoad);
 $('#lkDel').addEventListener('click',()=>{custom=custom.filter(L=>L!==lk.cur);store.set('custom',custom);S.lick=LICKS[0].id;save();lkOptions();lkLoad()});
 const bpm=$('#lkBpm'),bpmOut=$('#lkBpmOut');bpm.value=S.bpm;bpmOut.textContent=S.bpm+' bpm';
 bpm.addEventListener('input',()=>{S.bpm=+bpm.value;bpmOut.textContent=S.bpm+' bpm';save()});
+if(![0,4,6,8,12].includes(S.maxN))S.maxN=0;
+seg($('#lkMax'),[['4','4'],['6','6'],['8','8'],['12','12'],['0','alle']],()=>String(S.maxN),v=>{S.maxN=+v;lkLoad()});
 const tabChk=$('#lkTab');tabChk.checked=S.tab;tabChk.addEventListener('change',()=>{S.tab=tabChk.checked;save();lkRender()});
 $('#lkForm').addEventListener('submit',e=>{
   e.preventDefault();const err=$('#lkErr'),name=$('#lkName').value.trim()||'Eigener Lick',txt=$('#lkNotes').value;
