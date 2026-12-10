@@ -256,6 +256,8 @@ footer p{margin:8px 0 0}
   <div class="tempo"><label for="lkBpm">Tempo</label><input type="range" id="lkBpm" min="40" max="140" step="5"><output id="lkBpmOut" for="lkBpm"></output></div>
   <div class="opt"><span>Töne pro Lick höchstens</span><div class="seg" id="lkMax"></div></div>
   <label class="check"><input type="checkbox" id="lkTab"> Tabulatur anzeigen (aus = nach Gehör)</label>
+  <label class="check"><input type="checkbox" id="lkClick"> Holzklick, wenn ein Ton stimmt</label>
+  <label class="check"><input type="checkbox" id="lkRedo"> Bei falschem Ton den ganzen Lick nochmal vorspielen</label>
   <details>
     <summary>Eigenen Lick eintragen</summary>
     <form class="form" id="lkForm">
@@ -418,6 +420,14 @@ function playNote(m,when,dur){
   src.connect(g);g.connect(master);src.start(when);src.stop(when+dur+.15);
   active.push(src);src.onended=()=>{active=active.filter(x=>x!==src)};
 }
+/* Bestätigung wie zwei Klanghölzer: kurzer Ton um 2,5 kHz. Die Erkennung blendet dieses Band so lange aus. */
+let clickAt=0;
+function woodClick(){
+  if(!S.click||!ctx)return;
+  const t=ctx.currentTime+.01,g=ctx.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.3,t+.004);g.gain.exponentialRampToValueAtTime(.0001,t+.075);g.connect(master);
+  [[2500,2380,1],[2760,2700,.45]].forEach(([f1,f2,v])=>{const o=ctx.createOscillator(),og=ctx.createGain();o.type='sine';o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+.06);og.gain.value=v;o.connect(og);og.connect(g);o.start(t);o.stop(t+.09)});
+  E.mask=5;clickAt=performance.now();
+}
 function stopAll(){active.forEach(s=>{try{s.stop()}catch(e){}});active=[];timers.forEach(clearTimeout);timers=[]}
 function later(fn,ms){timers.push(setTimeout(fn,ms))}
 function playSeq(list,opt){
@@ -436,7 +446,7 @@ function playSeq(list,opt){
    4. Ist ein bestimmter Ton erwartet und die Auswertung unsicher, entscheidet eine zweite Messung der Grundfrequenz (YIN). */
 const NF=4096,T_ON=.2,NK=5.5;
 const E={sr:48000,kLo:5,kHi:440,hann:new Float32Array(NF),re:new Float32Array(NF),im:new Float32Array(NF),rev:new Uint16Array(NF),cs:new Float32Array(NF/2),sn:new Float32Array(NF/2),
-  gate:.0012,a4:440,hist:[],hi:0,filled:0,ref:null,diff:null,nf:null,sm:null,pend:0,best:null,cool:0,level:0,yin:new Float32Array(NF/2+2),rs:{until:0,alt:null,cnt:0}};
+  gate:.0012,a4:440,hist:[],hi:0,filled:0,ref:null,diff:null,nf:null,sm:null,pend:0,best:null,cool:0,level:0,mask:0,yin:new Float32Array(NF/2+2),rs:{until:0,alt:null,cnt:0}};
 (()=>{for(let i=0;i<NF;i++){E.hann[i]=.5-.5*Math.cos(2*Math.PI*i/NF);let r=0;for(let b=0;b<12;b++)r|=((i>>b)&1)<<(11-b);E.rev[i]=r}
   for(let i=0;i<NF/2;i++){E.cs[i]=Math.cos(2*Math.PI*i/NF);E.sn[i]=-Math.sin(2*Math.PI*i/NF)}})();
 function engineInit(sr){E.sr=sr;E.kLo=Math.max(3,Math.round(65*NF/sr));E.kHi=Math.min(NF/2-3,Math.round(5200*NF/sr));const n=E.kHi+3;
@@ -490,6 +500,8 @@ function decode(mag,hint){
 function analyze(buf,hint){
   const n=buf.length;let s=0;for(let i=n-1024;i<n;i++)s+=buf[i]*buf[i];s=Math.sqrt(s/1024);E.level=s;
   const mag=E.hist[E.hi],p2=E.hist[(E.hi+2)&3],lo=E.kLo,hi=E.kHi,nf=E.nf,sm=E.sm;fftMag(buf,mag);E.hi=(E.hi+3)&3;
+  /* Der Bestätigungsklick der Seite liegt bei 2,2 bis 2,9 kHz: dieses Band kurz ausblenden, damit er nicht als Anschlag zählt. */
+  if(E.mask>0&&E.filled>=3){E.mask--;const a=Math.floor(2150*NF/E.sr),b=Math.min(hi+1,Math.ceil(2950*NF/E.sr));for(let k=a;k<=b;k++)mag[k]=nf[k]}
   if(E.filled===0){for(let k=0;k<nf.length;k++){sm[k]=mag[k];nf[k]=mag[k]}}
   else if(E.filled<3){for(let k=0;k<nf.length;k++)nf[k]=(nf[k]*E.filled+mag[k])/(E.filled+1)}
   else for(let k=lo-1;k<=hi+1;k++){const v=mag[k];if(v<2.5*nf[k])nf[k]+=.08*(v-nf[k]);else nf[k]=nf[k]*1.01+1e-9}
@@ -857,7 +869,7 @@ function plNew(){
 function plNote(m){
   const q=pl.q,g=pl.g;if(!q||!g||pl.done)return;
   const same=mod12(m-q.target)===0,hit=S.strict?m===q.target:same,rel=q.dir==='auf'?'über':'unter';
-  if(hit){const pts=Math.max(25,100-25*pl.rmiss);g.score+=pts;pl.done=true;stopListen();plRender();
+  if(hit){const pts=Math.max(25,100-25*pl.rmiss);g.score+=pts;pl.done=true;stopListen();woodClick();plRender();
     setFb($('#plFb'),'Richtig: '+noteName(m)+' ist '+art(q.iv)+' '+IVN[q.iv]+' '+rel+' '+noteName(q.root)+'. +'+pts+' Punkte.','good');
     if(S.auto)later(plNew,1800);return}
   if(same){setFb($('#plFb'),'Richtiger Ton, aber die falsche Oktave.');return}
@@ -1001,14 +1013,17 @@ function lkPlay(){
 function lkNote(m){
   if(lk.phase!=='listen')return;const exp=lk.notes[lk.idx];
   const same=mod12(m-exp.m)===0,hit=S.strict?m===exp.m:same;
-  if(hit){lk.idx++;
+  if(hit){lk.idx++;woodClick();
     if(lk.idx>=lk.notes.length){lk.phase='done';stopListen();lkMark(-1);
       setFb($('#lkFb'),(lk.miss?'Geschafft, mit '+lk.miss+(lk.miss===1?' Fehlgriff.':' Fehlgriffen.'):'Geschafft, ohne Fehlgriff.')+(S.auto?' Gleich kommt der nächste Lick.':''),'good');
       if(S.auto)later(lkNext,2200);return}
     lkMark(lk.idx);setFb($('#lkFb'),'Ton '+lk.idx+' von '+lk.notes.length+' stimmt.');return}
   if(lk.idx>0&&mod12(m-lk.notes[lk.idx-1].m)===0)return;
+  if(performance.now()-clickAt<300)return;
   lk.miss++;lkMark(lk.idx,true);
-  setFb($('#lkFb'),same?'Richtiger Ton, aber die falsche Oktave.':'Gehört: '+noteName(m)+'. Ton '+(lk.idx+1)+' ist '+(S.tab?noteName(exp.m)+'.':'ein anderer.'),'bad');
+  const msg=same?'Richtiger Ton, aber die falsche Oktave.':'Gehört: '+noteName(m)+'. Ton '+(lk.idx+1)+' ist '+(S.tab?noteName(exp.m)+'.':'ein anderer.');
+  if(S.redo){lk.phase='idle';pauseListen();setFb($('#lkFb'),msg+' Der Lick kommt noch einmal von vorn.','bad');later(lkPlay,1100);return}
+  setFb($('#lkFb'),msg,'bad');
 }
 function lkNext(){
   if(lk.cur&&lk.cur.id!=='rand'){const all=allLicks().filter(L=>L.id!=='rand'),k=all.indexOf(lk.cur);S.lick=all[(k+1)%all.length].id;sel.value=S.lick;save()}
@@ -1022,6 +1037,9 @@ $('#lkDel').addEventListener('click',()=>{custom=custom.filter(L=>L!==lk.cur);st
 const bpm=$('#lkBpm'),bpmOut=$('#lkBpmOut');bpm.value=S.bpm;bpmOut.textContent=S.bpm+' bpm';
 bpm.addEventListener('input',()=>{S.bpm=+bpm.value;bpmOut.textContent=S.bpm+' bpm';save()});
 if(![0,4,6,8,12].includes(S.maxN))S.maxN=0;
+if(typeof S.click!=='boolean')S.click=true;
+if(typeof S.redo!=='boolean')S.redo=false;
+[['#lkClick','click'],['#lkRedo','redo']].forEach(([id,k])=>{const c=$(id);c.checked=S[k];c.addEventListener('change',()=>{S[k]=c.checked;save()})});
 seg($('#lkMax'),[['4','4'],['6','6'],['8','8'],['12','12'],['0','alle']],()=>String(S.maxN),v=>{S.maxN=+v;lkLoad()});
 const tabChk=$('#lkTab');tabChk.checked=S.tab;tabChk.addEventListener('change',()=>{S.tab=tabChk.checked;save();lkRender()});
 $('#lkForm').addEventListener('submit',e=>{
