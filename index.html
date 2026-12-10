@@ -279,9 +279,11 @@ footer p{margin:8px 0 0}
       <textarea id="lkAscii" rows="7" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="e|-----5-8-|&#10;B|---5-----|&#10;G|-7-------|&#10;D|---------|&#10;A|---------|&#10;E|---------|"></textarea>
       <button class="btn ghost small" type="button" id="lkConv">Tabulatur umwandeln</button>
       <small id="lkConvMsg" hidden></small>
-      <label>Oder den Lick mit der Gitarre einspielen</label>
-      <div class="row"><button class="btn ghost small" type="button" id="lkRec">Aufnahme starten</button><button class="btn ghost small" type="button" id="lkRecUndo" hidden>Letzten Ton löschen</button></div>
-      <small id="lkRecMsg" hidden></small>
+      <div class="form" id="lkRecBox" hidden style="padding-top:0">
+        <label>Beta: den Lick mit der Gitarre einspielen (noch unzuverlässig)</label>
+        <div class="row"><button class="btn ghost small" type="button" id="lkRec">Aufnahme starten</button><button class="btn ghost small" type="button" id="lkRecUndo" hidden>Letzten Ton löschen</button></div>
+        <small id="lkRecMsg" hidden></small>
+      </div>
       <small id="lkErr" style="color:var(--bad)" hidden></small>
       <button class="btn ghost" type="submit">Lick speichern</button>
     </form>
@@ -344,6 +346,7 @@ footer p{margin:8px 0 0}
   <details>
     <summary>Einstellungen und Hilfe</summary>
     <div class="opt"><span>Klang der vorgespielten Töne</span><div class="seg" id="setSound"></div></div>
+    <label class="check"><input type="checkbox" id="setBeta"> Beta-Funktionen zeigen (derzeit: Lick mit der Gitarre einspielen)</label>
     <label class="check"><input type="checkbox" id="setStrict"> Oktavlage muss beim Nachspielen stimmen</label>
     <label class="check"><input type="checkbox" id="setAuto"> Automatisch weiter zur nächsten Aufgabe (Hören, Spielen, Licks)</label>
     <label class="check"><input type="checkbox" id="setGerman"> Deutsche Notennamen (H statt B)</label>
@@ -1292,6 +1295,9 @@ $('#setAudio').addEventListener('click',()=>{
   if(quiet){try{quiet.pause()}catch(e){}quiet=null}
   ensureCtx();setTimeout(()=>playSeq([{m:57,at:0,d:1.2},{m:64,at:.5,d:1.4}]),350);
 });
+if(typeof S.beta!=='boolean')S.beta=false;
+const betaPaint=()=>{$('#lkRecBox').hidden=!S.beta;if(!S.beta&&rec.on)recStop(false)};
+$('#setBeta').checked=S.beta;$('#setBeta').addEventListener('change',e=>{S.beta=e.target.checked;save();betaPaint()});betaPaint();
 seg($('#setSound'),[['steel','Akustikgitarre'],['clean','E-Gitarre'],['synth','Synthetisch']],()=>S.sound,v=>{S.sound=v;loadSamples(v)});
 const VIEWS=['hoeren','spielen','licks','tuner','metronom'];
 function route(){
