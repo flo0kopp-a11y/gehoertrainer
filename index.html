@@ -279,6 +279,9 @@ footer p{margin:8px 0 0}
       <textarea id="lkAscii" rows="7" spellcheck="false" autocapitalize="off" autocomplete="off" placeholder="e|-----5-8-|&#10;B|---5-----|&#10;G|-7-------|&#10;D|---------|&#10;A|---------|&#10;E|---------|"></textarea>
       <button class="btn ghost small" type="button" id="lkConv">Tabulatur umwandeln</button>
       <small id="lkConvMsg" hidden></small>
+      <label>Oder den Lick mit der Gitarre einspielen</label>
+      <div class="row"><button class="btn ghost small" type="button" id="lkRec">Aufnahme starten</button><button class="btn ghost small" type="button" id="lkRecUndo" hidden>Letzten Ton löschen</button></div>
+      <small id="lkRecMsg" hidden></small>
       <small id="lkErr" style="color:var(--bad)" hidden></small>
       <button class="btn ghost" type="submit">Lick speichern</button>
     </form>
@@ -612,7 +615,7 @@ function calApply(){
 }
 function calAsk(){cal.cap=0;cal.yc=0;cal.tAsk=performance.now();$('#calMsg').textContent='Kalibrierung 2 von 2: Zupf die leere '+strName(cal.si)+'-Saite ('+(7-cal.si)+' von 6) und lass sie klingen.'}
 function calStart(){
-  if(!mic.on)return;stopAll();mtStop();pauseListen();
+  if(!mic.on)return;if(rec.on)recStop(false);stopAll();mtStop();pauseListen();
   cal.on=true;cal.step=0;cal.t0=performance.now();cal.ns=0;cal.nn=0;cal.res=[];E.filled=0;E.gate=.0006;E.a4=440;engineReset();
   $('#calSkip').hidden=true;$('#calMsg').textContent='Kalibrierung 1 von 2: Bitte zwei Sekunden lang nichts spielen …';micUI();
 }
@@ -1042,6 +1045,7 @@ function lkOptions(){
   if(!allLicks().some(L=>L.id===S.lick))S.lick=LICKS[0].id;sel.value=S.lick;
 }
 function lkLoad(st){
+  if(rec.on)recStop(false);
   if(lk.phase==='listen'&&(lk.miss>0||lk.resets>0))lkRecord(false);
   stopAll();stopListen();
   const L=allLicks().find(x=>x.id===S.lick)||LICKS[0];lk.cur=L;
@@ -1160,6 +1164,44 @@ function asciiToLick(txt){
   const cut=notes.slice(0,80);cut[cut.length-1].d=2;
   return{text:cut.map(n=>n.s+'-'+n.f+(n.d!==.5?':'+n.d:'')).join(' '),n:cut.length,total:notes.length,chords:chords,tight:tight};
 }
+/* Lick einspielen: erkannte Töne mit Zeitpunkt sammeln, dann eine spielbare Lage suchen (möglichst wenig Bundwechsel). */
+const rec={on:false,ev:[]};
+function recFinger(ms){
+  const cand=ms.map(m=>{const c=[];for(let s=1;s<=6;s++){const f=m-OPEN[s-1];if(f>=0&&f<=20)c.push({s:s,f:f})}return c});
+  const cost=cand.map(c=>c.map(p=>(p.f>12?1.5:0)+(p.f===0?.3:0))),back=cand.map(c=>c.map(()=>-1));
+  for(let i=1;i<cand.length;i++)for(let j=0;j<cand[i].length;j++){let best=1e9,bk=-1;const q=cand[i][j];
+    for(let k=0;k<cand[i-1].length;k++){const p=cand[i-1][k],move=p.f===0||q.f===0?1:Math.abs(p.f-q.f),c=cost[i-1][k]+move+.5*Math.abs(p.s-q.s);if(c<best){best=c;bk=k}}
+    cost[i][j]+=best;back[i][j]=bk}
+  const out=[];let j=0,n=cand.length-1;if(n<0)return out;
+  for(let k=1;k<cand[n].length;k++)if(cost[n][k]<cost[n][j])j=k;
+  for(let i=n;i>=0;i--){out.unshift(cand[i][j]);j=back[i][j]}
+  return out;
+}
+function recText(){
+  const ev=rec.ev.filter(e=>e.m>=40&&e.m<=84);if(!ev.length)return'';
+  const pos=recFinger(ev.map(e=>e.m)),beat=60/S.bpm;
+  return ev.map((e,i)=>{const d=i+1<ev.length?Math.min(4,Math.max(.25,Math.round((ev[i+1].t-e.t)/1000/beat*4)/4)):2;return pos[i].s+'-'+pos[i].f+(d!==.5?':'+d:'')}).join(' ');
+}
+function recShow(done){
+  const n=rec.ev.length,msg=$('#lkRecMsg');msg.hidden=false;$('#lkNotes').value=recText();
+  $('#lkRec').textContent=rec.on?'Aufnahme beenden':'Aufnahme starten';$('#lkRecUndo').hidden=!rec.on||!n;
+  msg.textContent=rec.on?'Aufnahme läuft: '+n+(n===1?' Ton':' Töne')+'. Spiel den Lick Ton für Ton und tippe danach auf Aufnahme beenden.'
+    :done?(n?n+(n===1?' Ton':' Töne')+' aufgenommen. Die Lage habe ich so gewählt, dass die Hand wenig wandert. Falsch erkannte Töne kannst du in der Zeile oben ändern, dann Namen eingeben und Lick speichern.':'Kein Ton erkannt. Kalibriere das Mikrofon oben und versuch es noch einmal.'):'';
+  if(!rec.on&&!done)msg.hidden=true;
+}
+function recNote(m){
+  if(!rec.on)return;const now=performance.now(),last=rec.ev[rec.ev.length-1];
+  if(last&&last.m===m&&now-last.t<150)return;
+  if(rec.ev.length>=80){recStop(true);return}
+  rec.ev.push({m:m,t:now});recShow();
+}
+function recStop(done){if(!rec.on)return;rec.on=false;stopListen();recShow(done)}
+$('#lkRec').addEventListener('click',async()=>{
+  if(rec.on){recStop(true);return}
+  if(!mic.on){await enableMic();if(!mic.on){const msg=$('#lkRecMsg');msg.hidden=false;msg.textContent='Zum Einspielen braucht die Seite das Mikrofon. Das geht nur direkt in Safari.';return}}
+  stopAll();lk.phase='idle';lkMark(-1);rec.on=true;rec.ev=[];$('#lkErr').hidden=true;recShow();startListen(recNote);
+});
+$('#lkRecUndo').addEventListener('click',()=>{rec.ev.pop();recShow()});
 $('#lkConv').addEventListener('click',()=>{
   const r=asciiToLick($('#lkAscii').value),msg=$('#lkConvMsg');msg.hidden=false;
   if(!r){msg.style.color='var(--bad)';msg.textContent='Ich finde keine Tabulatur. Füge sechs Zeilen untereinander ein, mit Bindestrichen und Bundzahlen, die hohe e-Saite oben.';return}
@@ -1170,7 +1212,7 @@ $('#lkForm').addEventListener('submit',e=>{
   e.preventDefault();const err=$('#lkErr'),name=$('#lkName').value.trim()||'Eigener Lick',txt=$('#lkNotes').value;
   if(!parseLick(txt)){err.hidden=false;err.textContent='Das kann ich nicht lesen. Schreib jeden Ton als Saite-Bund, zum Beispiel 6-5 6-8 5-5.';return}
   err.hidden=true;const L={id:'c'+Date.now(),name:name,tag:'',n:txt.trim()};custom.push(L);store.set('custom',custom);
-  S.lick=L.id;save();$('#lkName').value='';$('#lkNotes').value='';$('#lkAscii').value='';$('#lkConvMsg').hidden=true;lkOptions();lkLoad();
+  S.lick=L.id;save();$('#lkName').value='';$('#lkNotes').value='';$('#lkAscii').value='';$('#lkConvMsg').hidden=true;$('#lkRecMsg').hidden=true;rec.ev=[];lkOptions();lkLoad();
 });
 
 /* ---------- Tuner: durchgehende Tonhöhe einer einzelnen Saite (YIN) ---------- */
@@ -1255,6 +1297,7 @@ const VIEWS=['hoeren','spielen','licks','tuner','metronom'];
 function route(){
   const h=location.hash.slice(1),v=VIEWS.includes(h)?h:'hoeren';
   if(cal.on)calEnd(false);
+  if(rec.on)recStop(false);
   stopAll();stopListen();mtStop();E.filled=0;curView=v;
   VIEWS.forEach(x=>{$('#v-'+x).hidden=x!==v});
   document.querySelectorAll('nav a').forEach(a=>{a.dataset.v===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
