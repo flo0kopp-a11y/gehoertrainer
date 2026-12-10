@@ -61,6 +61,9 @@ nav a[aria-current="page"]{background:var(--ink);color:var(--paper)}
 .mic .meter{flex-basis:100%;height:4px;background:var(--line);border-radius:2px;overflow:hidden}
 .mic .meter span{display:block;height:100%;width:0;background:var(--brass)}
 .mic .help{flex-basis:100%;margin:0;font-size:14px;color:var(--bad)}
+.mic .cal{flex-basis:100%;display:flex;flex-direction:column;gap:8px}
+.mic .cal p{margin:0;font-weight:500}
+.mic .calres{flex-basis:100%;margin:0;font-size:13px;color:var(--muted)}
 .btn{min-height:48px;padding:10px 18px;border-radius:10px;border:1px solid transparent;background:var(--brass);color:#1b1304;font-weight:600;cursor:pointer}
 .btn.ghost{background:transparent;border-color:var(--line);color:var(--ink);font-weight:500}
 .btn.small{min-height:40px;padding:6px 12px;font-size:14px}
@@ -77,9 +80,15 @@ nav a[aria-current="page"]{background:var(--ink);color:var(--paper)}
   <span class="dot"></span>
   <span class="st" id="micSt">Mikrofon aus</span>
   <button class="btn small" id="micBtn" type="button">Mikrofon einschalten</button>
+  <button class="btn ghost small" id="calBtn" type="button" hidden>Kalibrieren</button>
   <span class="heard" id="micHeard" hidden>–</span>
   <div class="meter" id="micMeter" hidden><span></span></div>
   <p class="help" id="micHelp" hidden></p>
+  <div class="cal" id="micCal" hidden>
+    <p id="calMsg"></p>
+    <div class="row"><button class="btn ghost small" id="calSkip" type="button">Saite überspringen</button><button class="btn ghost small" id="calStop" type="button">Abbrechen</button></div>
+  </div>
+  <p class="calres" id="calRes" hidden></p>
 </div>
 
 <style>
@@ -321,7 +330,7 @@ footer p{margin:8px 0 0}
     <label class="check"><input type="checkbox" id="setGerman"> Deutsche Notennamen (H statt B)</label>
     <p>Kein Ton am iPhone? Lautstärke mit den Seitentasten hochdrehen, während ein Ton spielt, und prüfen, ob ein Bluetooth-Kopfhörer verbunden ist. Hilft das nicht, startet dieser Knopf die Tonausgabe neu und spielt einen Testton.</p>
     <button class="btn ghost small" id="setAudio" type="button">Ton neu starten und testen</button>
-    <p>Die Tonerkennung braucht das Mikrofon und funktioniert, wenn die Seite direkt in Safari über https geöffnet ist. Sie reagiert auf jeden neuen Anschlag und erkennt einzelne Töne, keine Akkorde. Lege das iPhone nah an die Gitarre oder den Verstärker. Hinter dem erkannten Ton steht die Abweichung in Cent, wenn eine Saite verstimmt ist.</p>
+    <p>Die Tonerkennung braucht das Mikrofon und funktioniert, wenn die Seite direkt in Safari über https geöffnet ist. Sie reagiert auf jeden neuen Anschlag und erkennt einzelne Töne, keine Akkorde. Lege das iPhone nah an die Gitarre oder den Verstärker und tippe einmal auf Kalibrieren: Die Seite misst dann das Raumgeräusch und alle sechs leeren Saiten und stellt sich auf Lautstärke und Stimmung deiner Gitarre ein. Hinter dem erkannten Ton steht die Abweichung in Cent, wenn eine Saite verstimmt ist.</p>
     <p>Eigene Licks, Einstellungen, Trainer-Stand und Bestenlisten bleiben nur in diesem Browser gespeichert.</p>
     <p>Gitarrenklänge: FluidR3 GM SoundFont von Frank Wen, aufbereitet im Projekt midi-js-soundfonts von Benjamin Gleitzman.</p>
   </details>
@@ -419,15 +428,19 @@ function playSeq(list,opt){
 }
 
 /*ENGINE-START*/
-/* ---------- Tonerkennung: Anschlag finden, dann nur die neu hinzugekommenen Teiltöne auswerten ---------- */
-const NF=4096,GATE=.006,T_ON=.15;
+/* ---------- Tonerkennung ----------
+   1. Rauschprofil je Frequenzband mitführen, damit leises Spiel und Raumgeräusche nicht stören.
+   2. Anschlag finden: Wo kommt gegenüber kurz vorher Klang über dem Rauschen dazu?
+   3. Nur die neu hinzugekommenen Teiltöne auswerten, über bis zu drei Messungen.
+   4. Ist ein bestimmter Ton erwartet und die Auswertung unsicher, entscheidet eine zweite Messung der Grundfrequenz (YIN). */
+const NF=4096,T_ON=.2,NK=5.5;
 const E={sr:48000,kLo:5,kHi:440,hann:new Float32Array(NF),re:new Float32Array(NF),im:new Float32Array(NF),rev:new Uint16Array(NF),cs:new Float32Array(NF/2),sn:new Float32Array(NF/2),
-  hist:[],hi:0,filled:0,ref:null,diff:null,wait:0,cool:0,prev:0};
+  gate:.0012,a4:440,hist:[],hi:0,filled:0,ref:null,diff:null,nf:null,sm:null,pend:0,best:null,cool:0,level:0,yin:new Float32Array(NF/2+2),rs:{until:0,alt:null,cnt:0}};
 (()=>{for(let i=0;i<NF;i++){E.hann[i]=.5-.5*Math.cos(2*Math.PI*i/NF);let r=0;for(let b=0;b<12;b++)r|=((i>>b)&1)<<(11-b);E.rev[i]=r}
   for(let i=0;i<NF/2;i++){E.cs[i]=Math.cos(2*Math.PI*i/NF);E.sn[i]=-Math.sin(2*Math.PI*i/NF)}})();
-function engineInit(sr){E.sr=sr;E.kLo=Math.max(3,Math.round(65*NF/sr));E.kHi=Math.min(NF/2-3,Math.round(5200*NF/sr));
-  E.hist=[0,1,2,3].map(()=>new Float32Array(E.kHi+3));E.ref=new Float32Array(E.kHi+3);E.diff=new Float32Array(E.kHi+3);engineReset()}
-function engineReset(){E.filled=0;E.wait=0;E.cool=0;E.prev=0}
+function engineInit(sr){E.sr=sr;E.kLo=Math.max(3,Math.round(65*NF/sr));E.kHi=Math.min(NF/2-3,Math.round(5200*NF/sr));const n=E.kHi+3;
+  E.hist=[0,1,2,3].map(()=>new Float32Array(n));E.ref=new Float32Array(n);E.diff=new Float32Array(n);E.nf=new Float32Array(n);E.sm=new Float32Array(n);E.filled=0;engineReset()}
+function engineReset(){E.pend=0;E.best=null;E.cool=0;E.rs.until=0;E.rs.alt=null;E.rs.cnt=0}
 function fftMag(buf,out){
   const re=E.re,im=E.im,rev=E.rev,hann=E.hann;
   for(let i=0;i<NF;i++){re[rev[i]]=buf[i]*hann[i];im[i]=0}
@@ -436,48 +449,84 @@ function fftMag(buf,out){
       re[b]=re[a]-tr;im[b]=im[a]-ti;re[a]+=tr;im[a]+=ti}}
   for(let k=0;k<out.length;k++)out[k]=Math.sqrt(re[k]*re[k]+im[k]*im[k])*4/NF;
 }
-function decode(mag){
-  const d=E.diff,ref=E.ref,lo=E.kLo,hi=E.kHi,binHz=E.sr/NF;let mx=0;
-  for(let k=lo-1;k<=hi+1;k++){const v=mag[k]-ref[k];d[k]=v>0?v:0;if(d[k]>mx)mx=d[k]}
-  if(mx<4e-4)return null;
-  const pf=[],pa=[];let total=0;
-  for(let k=lo;k<=hi;k++){if(d[k]>.05*mx&&d[k]>d[k-1]&&d[k]>=d[k+1]){
+function yin(buf,sr){
+  const n=buf.length,W=n>>1,d=E.yin;let e=0;
+  for(let i=0;i<n;i++)e+=buf[i]*buf[i];
+  if(Math.sqrt(e/n)<E.gate)return 0;
+  const tMin=Math.max(2,Math.floor(sr/1400)),tMax=Math.min(W-1,Math.ceil(sr/60));
+  let run=0;d[0]=1;
+  for(let t=1;t<=tMax;t++){let s=0;for(let i=0;i<W;i++){const x=buf[i]-buf[i+t];s+=x*x}run+=s;d[t]=run>0?s*t/run:1}
+  let tau=-1;
+  for(let t=tMin;t<tMax;t++){if(d[t]<.12){while(t+1<tMax&&d[t+1]<d[t])t++;tau=t;break}}
+  if(tau<0)return 0;
+  const a=d[tau-1],b=d[tau],c=d[tau+1],den=a+c-2*b,sh=den?(a-c)/(2*den):0;
+  return sr/(tau+sh);
+}
+function decode(mag,hint){
+  const d=E.diff,ref=E.ref,nf=E.nf,lo=E.kLo,hi=E.kHi,binHz=E.sr/NF;let mx=0;
+  for(let k=lo-1;k<=hi+1;k++){const v=mag[k]>NK*nf[k]?mag[k]-ref[k]:0;d[k]=v>0?v:0;if(d[k]>mx)mx=d[k]}
+  if(mx<=0)return null;
+  const pf=[],pa=[],pl=[];let total=0;
+  for(let k=lo;k<=hi;k++){if(d[k]>.06*mx&&d[k]>d[k-1]&&d[k]>=d[k+1]){
     const la=Math.log(mag[k-1]+1e-9),lb=Math.log(mag[k]+1e-9),lc=Math.log(mag[k+1]+1e-9),den=la-2*lb+lc;let p=den?.5*(la-lc)/den:0;if(p>.5)p=.5;if(p<-.5)p=-.5;
-    const a=Math.sqrt(d[k]);pf.push((k+p)*binHz);pa.push(a);total+=a}}
+    pf.push((k+p)*binHz);pa.push(Math.sqrt(d[k]));pl.push(d[k]);total+=d[k]}}
   if(!pf.length)return null;
-  let best=null;
-  for(let m=38;m<=88;m++){const f0=440*Math.pow(2,(m-69)/12);let score=0,expl=0,hits=0,sf=0,sw=0,w=1;
-    for(let h=1;h<=24;h++,w*=.9){const fh=h*f0;if(fh>binHz*hi)break;const tol=Math.max(fh*.028,6);let b=0,bf=0;
-      for(let i=0;i<pf.length;i++){const df=pf[i]-fh;if(df<tol&&df>-tol&&pa[i]>b){b=pa[i];bf=pf[i]}}
-      if(b>0){score+=w*b;expl+=b;hits++;sf+=b*bf/h;sw+=b}}
-    if(hits>=2&&(!best||score>best.score))best={m,score,conf:expl/total,f:sf/sw,hits}}
-  if(!best||best.conf<.45)return null;
-  best.cents=Math.round(1200*Math.log2(best.f/(440*Math.pow(2,(best.m-69)/12))));
+  let best=null,bh=null;const hp=hint>=0?mod12(hint):-1;
+  for(let m=38;m<=88;m++){const f0=E.a4*Math.pow(2,(m-69)/12);let score=0,expl=0,hits=0,sf=0,sw=0,w=1;
+    for(let h=1;h<=24;h++,w*=.9){const fh=h*f0;if(fh>binHz*hi)break;const tol=Math.max(fh*.028,6);let b=0,bf=0,bl=0;
+      for(let i=0;i<pf.length;i++){const df=pf[i]-fh;if(df<tol&&df>-tol&&pa[i]>b){b=pa[i];bf=pf[i];bl=pl[i]}}
+      if(b>0){score+=w*b;expl+=bl;hits++;sf+=b*bf/h;sw+=b}}
+    if(hits<2)continue;
+    const c={m:m,score:score,conf:expl/total,f:sf/sw,hits:hits};
+    if(!best||score>best.score)best=c;
+    if(hp>=0&&mod12(m)===hp&&(!bh||score>bh.score))bh=c}
+  if(best&&bh&&bh!==best&&bh.score>=.6*best.score&&bh.conf>=.3)best=bh;
+  if(!best||best.conf<.5)return null;
+  best.cents=Math.round(1200*Math.log2(best.f/(E.a4*Math.pow(2,(best.m-69)/12))));
   return best;
 }
-/* buf: die letzten NF Samples. Liefert {level, note|null}. */
-function analyze(buf){
-  const n=buf.length;let s=0;for(let i=n-1024;i<n;i++)s+=buf[i]*buf[i];s=Math.sqrt(s/1024);
-  const mag=E.hist[E.hi],p2=E.hist[(E.hi+2)&3],lo=E.kLo,hi=E.kHi;fftMag(buf,mag);E.hi=(E.hi+3)&3;
-  let note=null;
-  if(E.filled<3){E.filled++;return{level:s,note}}
-  if(E.wait>0){if(--E.wait===0){note=decode(mag);E.cool=1}}
-  else if(E.cool>0)E.cool--;
-  else if(s>GATE){let flux=0,norm=0;
-    for(let k=lo;k<=hi;k++){const c=Math.sqrt(mag[k]);let r=p2[k];if(p2[k-1]>r)r=p2[k-1];if(p2[k+1]>r)r=p2[k+1];r=Math.sqrt(r);if(c>r)flux+=c-r;norm+=c}
-    if(flux>T_ON*norm){for(let k=lo-1;k<=hi+1;k++){let r=p2[k];if(p2[k-1]>r)r=p2[k-1];if(p2[k+1]>r)r=p2[k+1];E.ref[k]=r}E.wait=2}}
-  return{level:s,note};
+/* buf: die letzten NF Samples; hint: erwarteter Ton als MIDI-Nummer oder -1. Liefert {note, fail}. */
+function analyze(buf,hint){
+  const n=buf.length;let s=0;for(let i=n-1024;i<n;i++)s+=buf[i]*buf[i];s=Math.sqrt(s/1024);E.level=s;
+  const mag=E.hist[E.hi],p2=E.hist[(E.hi+2)&3],lo=E.kLo,hi=E.kHi,nf=E.nf,sm=E.sm;fftMag(buf,mag);E.hi=(E.hi+3)&3;
+  if(E.filled===0){for(let k=0;k<nf.length;k++){sm[k]=mag[k];nf[k]=mag[k]}}
+  else if(E.filled<3){for(let k=0;k<nf.length;k++)nf[k]=(nf[k]*E.filled+mag[k])/(E.filled+1)}
+  else for(let k=lo-1;k<=hi+1;k++){const v=mag[k];if(v<2.5*nf[k])nf[k]+=.08*(v-nf[k]);else nf[k]=nf[k]*1.01+1e-9}
+  const out={note:null,fail:false};
+  if(E.filled<3){E.filled++;return out}
+  if(E.pend>0){
+    const r=decode(mag,hint);if(r&&(!E.best||r.conf>E.best.conf))E.best=r;
+    if((r&&r.conf>=.7&&r.hits>=3&&E.pend>=2)||E.pend>=3){out.note=E.best;out.fail=!E.best;E.pend=0;E.best=null;E.cool=1}else E.pend++;
+    return out}
+  if(E.cool>0){E.cool--;return out}
+  if(s<E.gate)return out;
+  let flux=0,norm=0,sig=0,up=0;
+  for(let k=lo;k<=hi;k++){const t=NK*nf[k],c=mag[k]>t?Math.sqrt(mag[k]-t):0;let r=p2[k];if(p2[k-1]>r)r=p2[k-1];if(p2[k+1]>r)r=p2[k+1];r=r>t?Math.sqrt(r-t):0;
+    if(c>r){flux+=c-r;if(c>1.5*r)up++}norm+=c;if(c>0)sig++}
+  if(sig>=3&&up>=3&&flux>T_ON*norm){for(let k=lo-1;k<=hi+1;k++){let r=p2[k];if(p2[k-1]>r)r=p2[k-1];if(p2[k+1]>r)r=p2[k+1];E.ref[k]=r}E.pend=1;E.best=null}
+  return out;
+}
+function detectStep(buf,hint,now){
+  const r=analyze(buf,hint),rs=E.rs;
+  if(r.note){if(hint<0||mod12(r.note.m-hint)===0){rs.until=0;rs.alt=null;return r.note}rs.until=now+320;rs.alt=r.note;rs.cnt=0}
+  else if(r.fail){rs.until=now+320;rs.alt=null;rs.cnt=0}
+  if(rs.until){
+    if(hint>=0){const f=yin(buf,E.sr),mf=f?69+12*Math.log2(f/E.a4):-1,m=Math.round(mf);
+      if(f&&mod12(m-hint)===0){if(++rs.cnt>=2){rs.until=0;rs.alt=null;return{m:m,cents:Math.round((mf-m)*100)}}}else rs.cnt=0}
+    if(now>rs.until){const a=rs.alt;rs.until=0;rs.alt=null;if(a)return a}
+  }
+  return null;
 }
 /*ENGINE-END*/
 /* ---------- Mikrofon ---------- */
 const mic={on:false,blocked:false,analyser:null,buf:null};
-let listenFn=null,listening=false,lastTick=0,curView='hoeren';
+let listenFn=null,hintFn=null,listening=false,lastTick=0,curView='hoeren';
 const micEl=$('#mic');
 function micUI(){
   const st=$('#micSt');micEl.classList.toggle('listen',mic.on&&listening);
   $('#micBtn').hidden=mic.on;$('#micBtn').textContent=mic.blocked?'Nochmal versuchen':'Mikrofon einschalten';
-  $('#micHeard').hidden=!mic.on;$('#micMeter').hidden=!mic.on;
-  st.textContent=mic.blocked&&!mic.on?'Mikrofon nicht verfügbar':!mic.on?'Mikrofon aus: Erkennung ruht':listening?'Hört zu':'Mikrofon bereit';
+  $('#micHeard').hidden=!mic.on||cal.on;$('#micMeter').hidden=!mic.on;$('#calBtn').hidden=!mic.on||cal.on;$('#micCal').hidden=!cal.on;
+  st.textContent=mic.blocked&&!mic.on?'Mikrofon nicht verfügbar':!mic.on?'Mikrofon aus: Erkennung ruht':cal.on?'Kalibrierung läuft':listening?'Hört zu':'Mikrofon bereit';
 }
 async function enableMic(){
   try{
@@ -490,7 +539,7 @@ async function enableMic(){
     const src=ctx.createMediaStreamSource(stream),hp=ctx.createBiquadFilter(),an=ctx.createAnalyser(),z=ctx.createGain();
     hp.type='highpass';hp.frequency.value=60;an.fftSize=NF;z.gain.value=0;
     src.connect(hp);hp.connect(an);an.connect(z);z.connect(ctx.destination);
-    mic.analyser=an;mic.buf=new Float32Array(NF);engineInit(ctx.sampleRate);mic.on=true;
+    mic.analyser=an;mic.buf=new Float32Array(NF);engineInit(ctx.sampleRate);calApply();mic.on=true;
     if(listenFn&&!active.length)beginListen();
   }catch(e){
     try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(x){}
@@ -501,22 +550,71 @@ async function enableMic(){
   }
   micUI();
 }
-function beginListen(){E.wait=0;E.cool=0;listening=mic.on;if(mic.on)$('#micHeard').textContent='–';micUI()}
-function startListen(fn){listenFn=fn;beginListen()}
+function beginListen(){engineReset();listening=mic.on;if(mic.on)$('#micHeard').textContent='–';micUI()}
+function startListen(fn,hint){listenFn=fn;hintFn=hint||null;beginListen()}
 function pauseListen(){listening=false;micUI()}
-function stopListen(){listenFn=null;listening=false;micUI()}
+function stopListen(){listenFn=null;hintFn=null;listening=false;micUI()}
+function meter(){const db=20*Math.log10(E.level+1e-7);$('#micMeter').firstElementChild.style.width=Math.max(0,Math.min(100,(db+72)*1.6))+'%'}
 function tick(){
   mic.analyser.getFloatTimeDomainData(mic.buf);
+  if(cal.on){calTick();meter();return}
   if(curView==='tuner'){tunerTick();return}
-  const r=analyze(mic.buf);
-  $('#micMeter').firstElementChild.style.width=Math.min(100,r.level*500)+'%';
-  if(!listening||!r.note)return;
-  const c=r.note.cents;$('#micHeard').textContent=noteName(r.note.m)+(Math.abs(c)>=15?(c>0?' +':' −')+Math.abs(c):'');
-  if(listenFn)listenFn(r.note.m);
+  const hint=listening&&hintFn?hintFn():-1,ev=detectStep(mic.buf,hint,performance.now());
+  meter();
+  if(!listening||!ev)return;
+  const c=ev.cents||0;$('#micHeard').textContent=noteName(ev.m)+(Math.abs(c)>=15?(c>0?' +':' −')+Math.abs(c):'');
+  if(listenFn)listenFn(ev.m);
 }
 function loop(t){requestAnimationFrame(loop);if(!mic.on||t-lastTick<42)return;lastTick=t;tick()}
 requestAnimationFrame(loop);
 $('#micBtn').addEventListener('click',enableMic);
+
+/* ---------- Kalibrieren: Raumgeräusch messen, dann alle sechs leeren Saiten ---------- */
+const cal={on:false,step:0,t0:0,ns:0,nn:0,si:6,cap:0,cv:[],pmax:0,yc:0,res:[],noise:0,tAsk:0};
+const dB=x=>Math.round(20*Math.log10(x+1e-7));
+function calApply(){
+  const c=S.cal;E.gate=c&&c.noise>0?Math.min(.01,Math.max(.0006,c.noise*1.8)):.0012;E.a4=440*Math.pow(2,(c&&Math.abs(c.off)<=45?c.off:0)/1200);
+  const r=$('#calRes');r.hidden=!c;if(c)r.textContent='Kalibriert: Abstand zum Raumgeräusch '+(dB(c.level)-dB(c.noise))+' dB, Stimmung '+(c.off>0?'+':'')+c.off+' Cent.';
+}
+function calAsk(){cal.cap=0;cal.yc=0;cal.tAsk=performance.now();$('#calMsg').textContent='Kalibrierung 2 von 2: Zupf die leere '+strName(cal.si)+'-Saite ('+(7-cal.si)+' von 6) und lass sie klingen.'}
+function calStart(){
+  if(!mic.on)return;stopAll();mtStop();pauseListen();
+  cal.on=true;cal.step=0;cal.t0=performance.now();cal.ns=0;cal.nn=0;cal.res=[];E.filled=0;E.gate=.0006;E.a4=440;engineReset();
+  $('#calSkip').hidden=true;$('#calMsg').textContent='Kalibrierung 1 von 2: Bitte zwei Sekunden lang nichts spielen …';micUI();
+}
+function calEnd(done){
+  cal.on=false;
+  if(done){const ok=cal.res.filter(r=>r.level>0);
+    if(ok.length>=3){const med=a=>a.slice().sort((x,y)=>x-y)[a.length>>1],cs=ok.filter(r=>r.cents!=null).map(r=>r.cents);
+      S.cal={noise:cal.noise,level:med(ok.map(r=>r.level)),off:cs.length?Math.round(med(cs)):0,n:ok.length};save();
+      const snr=dB(S.cal.level)-dB(S.cal.noise),bad=ok.filter(r=>r.cents!=null&&Math.abs(r.cents-S.cal.off)>15).map(r=>strName(r.s)+'-Saite '+(r.cents-S.cal.off>0?'+':'')+Math.round(r.cents-S.cal.off)+' Cent');
+      calApply();
+      $('#calRes').textContent+=' Raumgeräusch '+dB(S.cal.noise)+' dB, Gitarre '+dB(S.cal.level)+' dB. '+(snr>=25?'Pegel gut.':snr>=14?'Pegel ausreichend, näher am iPhone wäre besser.':'Pegel zu leise: iPhone näher an die Gitarre legen oder lauter spielen.')+(ok.length<6?' Erkannt wurden '+ok.length+' von 6 Saiten.':'')+(bad.length?' Verstimmt: '+bad.join(', ')+'.':'');
+    }else{calApply();const r=$('#calRes');r.hidden=false;r.textContent='Kalibrierung ohne Ergebnis: Es wurden zu wenige Saiten erkannt. iPhone näher an die Gitarre legen und noch einmal versuchen.'}
+  }else calApply();
+  E.filled=0;engineReset();micUI();
+  if(curView==='tuner')startListen(tunerFn);else if(listenFn&&!active.length)beginListen();
+}
+function calNext(rec){cal.res.push(rec);cal.si--;if(cal.si<1)calEnd(true);else calAsk()}
+function calTick(){
+  const now=performance.now(),buf=mic.buf;
+  if(cal.step===0){analyze(buf,-1);cal.ns+=E.level;cal.nn++;
+    if(now-cal.t0>2200){cal.noise=cal.ns/cal.nn;E.gate=Math.min(.01,Math.max(.0006,cal.noise*1.8));cal.step=1;cal.si=6;$('#calSkip').hidden=false;calAsk()}return}
+  const want=OPEN[cal.si-1],ev=detectStep(buf,want,now),f=yin(buf,E.sr);
+  if(cal.cap>0){
+    if(E.level>cal.pmax)cal.pmax=E.level;
+    if(f){let c=1200*Math.log2(f/(440*Math.pow(2,(want-69)/12)));c=((c+600)%1200+1200)%1200-600;if(Math.abs(c)<80)cal.cv.push(c)}
+    if(--cal.cap===0)calNext({s:cal.si,level:cal.pmax,cents:cal.cv.length?cal.cv.slice().sort((x,y)=>x-y)[cal.cv.length>>1]:null});
+    return}
+  const ym=f?Math.round(69+12*Math.log2(f/440)):-1;
+  if(ym>=0&&mod12(ym-want)===0)cal.yc++;else cal.yc=0;
+  if((ev&&mod12(ev.m-want)===0)||cal.yc>=3){cal.cap=7;cal.cv=[];cal.pmax=E.level;$('#calMsg').textContent=strName(cal.si)+'-Saite erkannt …';return}
+  if(ev)$('#calMsg').textContent='Gehört: '+noteName(ev.m)+'. Bitte die leere '+strName(cal.si)+'-Saite zupfen ('+(7-cal.si)+' von 6).';
+  else if(now-cal.tAsk>9000){cal.tAsk=now;$('#calMsg').textContent='Ich höre die '+strName(cal.si)+'-Saite nicht. iPhone näher an die Gitarre legen und kräftig zupfen, oder die Saite überspringen.'}
+}
+$('#calBtn').addEventListener('click',calStart);
+$('#calSkip').addEventListener('click',()=>{if(cal.on&&cal.step===1)calNext({s:cal.si,level:0,cents:null})});
+$('#calStop').addEventListener('click',()=>{if(cal.on)calEnd(false)});
 
 /* ---------- Bedienelemente ---------- */
 function seg(el,opts,get,set){
@@ -733,7 +831,7 @@ function plRender(){
 function plPlay(){
   const q=pl.q,list=[{m:q.root,at:0,d:1.1,s:q.s}];
   if(S.task==='gehoer')list.push({m:q.target,at:1.15,d:1.4});
-  playSeq(list,{onEnd:()=>{if(!pl.done)startListen(plNote)}});
+  playSeq(list,{onEnd:()=>{if(!pl.done)startListen(plNote,()=>pl.q&&!pl.done?pl.q.target:-1)}});
 }
 function plStart(){pl.g={n:S.rounds,i:0,score:0,miss:0,t0:Date.now(),over:false};hsRender();plNew()}
 function plFinish(){
@@ -846,7 +944,7 @@ function lkMark(cur,bad){
 function lkListen(){
   lk.phase='listen';lk.idx=0;lk.miss=0;lkMark(0);
   setFb($('#lkFb'),mic.on?'Jetzt du: spiel den Lick Ton für Ton.':'Jetzt du. Ohne Mikrofon kontrollierst du dich selbst, mit Mikrofon hakt die Seite jeden Ton ab.');
-  startListen(lkNote);
+  startListen(lkNote,()=>lk.phase==='listen'&&lk.notes[lk.idx]?lk.notes[lk.idx].m:-1);
 }
 function lkPlay(){
   const beat=60/S.bpm;let at=0;const list=lk.notes.map(o=>{const x={m:o.m,s:o.s,at:at,d:o.d*beat};at+=o.d*beat;return x});
@@ -885,21 +983,8 @@ $('#lkForm').addEventListener('submit',e=>{
 });
 
 /* ---------- Tuner: durchgehende Tonhöhe einer einzelnen Saite (YIN) ---------- */
-const tn={hist:[],last:0,yin:new Float32Array(NF/2+2)};
+const tn={hist:[],last:0};
 const tunerFn=()=>{};
-function yin(buf,sr){
-  const n=buf.length,W=n>>1,d=tn.yin;let e=0;
-  for(let i=0;i<n;i++)e+=buf[i]*buf[i];
-  if(Math.sqrt(e/n)<GATE)return 0;
-  const tMin=Math.max(2,Math.floor(sr/1400)),tMax=Math.min(W-1,Math.ceil(sr/60));
-  let run=0;d[0]=1;
-  for(let t=1;t<=tMax;t++){let s=0;for(let i=0;i<W;i++){const x=buf[i]-buf[i+t];s+=x*x}run+=s;d[t]=run>0?s*t/run:1}
-  let tau=-1;
-  for(let t=tMin;t<tMax;t++){if(d[t]<.12){while(t+1<tMax&&d[t+1]<d[t])t++;tau=t;break}}
-  if(tau<0)return 0;
-  const a=d[tau-1],b=d[tau],c=d[tau+1],den=a+c-2*b,sh=den?(a-c)/(2*den):0;
-  return sr/(tau+sh);
-}
 function tunerShow(f){
   const g=$('#tnGauge'),btns=$('#tnStrs').children;
   if(!f){$('#tnNote').textContent='–';$('#tnHz').textContent='Zupf eine Saite an';$('#tnNeedle').style.left='50%';g.classList.remove('ok');
@@ -913,8 +998,7 @@ function tunerShow(f){
   setFb($('#tnFb'),(near?strName(near)+'-Saite':'Ton '+noteName(m))+': '+(ok?'stimmt.':c<0?(-c)+' Cent zu tief, höher stimmen.':c+' Cent zu hoch, tiefer stimmen.'),ok?'good':'');
 }
 function tunerTick(){
-  const buf=mic.buf,n=buf.length;let s=0;for(let i=n-1024;i<n;i++)s+=buf[i]*buf[i];
-  $('#micMeter').firstElementChild.style.width=Math.min(100,Math.sqrt(s/1024)*500)+'%';
+  const buf=mic.buf,n=buf.length;let s=0;for(let i=n-1024;i<n;i++)s+=buf[i]*buf[i];E.level=Math.sqrt(s/1024);meter();
   if(!listening)return;
   const f=yin(buf,ctx.sampleRate),now=performance.now();
   if(!f){if(tn.last&&now-tn.last>1500){tn.last=0;tn.hist.length=0;tunerShow(0)}return}
@@ -971,7 +1055,7 @@ seg($('#mtBeats'),[['2','2/4'],['3','3/4'],['4','4/4'],['6','6/8']],()=>String(S
 $('#setAudio').addEventListener('click',()=>{
   try{stopAll();mtStop();stopListen();if(ctx)ctx.close()}catch(e){}
   ctx=null;master=null;cache.clear();for(const k in SMP)delete SMP[k];
-  if(mic.on){mic.on=false;mic.analyser=null;micUI()}
+  cal.on=false;if(mic.on){mic.on=false;mic.analyser=null;micUI()}
   if(quiet){try{quiet.pause()}catch(e){}quiet=null}
   ensureCtx();setTimeout(()=>playSeq([{m:57,at:0,d:1.2},{m:64,at:.5,d:1.4}]),350);
 });
@@ -979,6 +1063,7 @@ seg($('#setSound'),[['steel','Akustikgitarre'],['clean','E-Gitarre'],['synth','S
 const VIEWS=['hoeren','spielen','licks','tuner','metronom'];
 function route(){
   const h=location.hash.slice(1),v=VIEWS.includes(h)?h:'hoeren';
+  if(cal.on)calEnd(false);
   stopAll();stopListen();mtStop();E.filled=0;curView=v;
   VIEWS.forEach(x=>{$('#v-'+x).hidden=x!==v});
   document.querySelectorAll('nav a').forEach(a=>{a.dataset.v===v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
