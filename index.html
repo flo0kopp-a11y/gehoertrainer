@@ -196,7 +196,7 @@ summary{cursor:pointer;font-weight:500;padding:6px 0}
 <section class="view" id="v-spielen" hidden>
   <p class="score" id="plRound">10 Aufgaben · 100 Punkte pro Treffer</p>
   <div class="task">
-    <div><span class="lab">Grundton</span><strong id="plRoot">A</strong><span class="sub" id="plWhere">E-Saite, 5. Bund</span></div>
+    <div><span class="lab">Grundton</span><strong id="plRoot">A</strong><span class="sub" id="plWhere">beliebige Lage</span></div>
     <div><span class="lab">Spiele</span><strong class="long" id="plIv">große Terz</strong><span class="sub" id="plDir">aufwärts</span></div>
   </div>
   <p class="fb" id="plFb" aria-live="polite">Tippe auf Runde starten. Du hörst den Grundton und spielst das gesuchte Intervall auf deiner Gitarre. Ein Treffer bringt 100 Punkte, jeder Fehlgriff kostet 25. Die Karte oben zeigt ein Beispiel.</p>
@@ -205,11 +205,14 @@ summary{cursor:pointer;font-weight:500;padding:6px 0}
     <button class="btn ghost" id="plSolve" type="button">Lösung</button>
     <button class="btn ghost" id="plSkip" type="button">Überspringen</button>
   </div>
+  <div class="grid" id="plNotes" hidden></div>
   <div class="opt"><span>Aufgaben pro Runde</span><div class="seg" id="plRounds"></div></div>
   <div class="opt"><span>Aufgabe</span><div class="seg" id="plTask"></div></div>
   <div class="opt"><span>Richtung</span><div class="seg" id="plDirSeg"></div></div>
+  <label class="check"><input type="checkbox" id="plPosChk"> Lage des Grundtons anzeigen (Saite und Bund)</label>
+  <label class="check"><input type="checkbox" id="plNameChk"> Nach dem Treffer den Namen des gesuchten Tons wählen</label>
   <div class="hs">
-    <h2>Bestenliste · <span id="hsN">10</span> Aufgaben</h2>
+    <h2>Bestenliste · <span id="hsN">10</span> Aufgaben<span id="hsKind"></span></h2>
     <table id="hsTab"><thead><tr><th>Platz</th><th>Punkte</th><th>Fehlgriffe</th><th>Zeit</th><th>Datum</th></tr></thead><tbody></tbody></table>
     <p class="meta" id="hsEmpty">Noch keine Einträge. Spiel eine Runde zu Ende, dann steht sie hier.</p>
   </div>
@@ -602,7 +605,7 @@ function tick(){
   const hint=listening&&hintFn?hintFn():-1,ev=detectStep(mic.buf,hint,performance.now());
   meter();
   if(!listening||!ev)return;
-  const c=ev.cents||0;$('#micHeard').textContent=noteName(ev.m)+(Math.abs(c)>=15?(c>0?' +':' −')+Math.abs(c):'');
+  const c=ev.cents||0;$('#micHeard').textContent=curView==='spielen'&&S.plName?'♪':noteName(ev.m)+(Math.abs(c)>=15?(c>0?' +':' −')+Math.abs(c):'');
   if(listenFn)listenFn(ev.m);
 }
 function loop(t){requestAnimationFrame(loop);if(!mic.on||t-lastTick<42)return;lastTick=t;tick()}
@@ -795,12 +798,13 @@ function boardMark(){
     b.classList.toggle('ref',ref);b.classList.toggle('right',right);b.classList.toggle('wrong',wrong);
     b.firstChild.textContent=(ref&&st>=3)||((right||wrong)&&st>=4)?noteName(m):''}
 }
-function noteBuild(){
-  noteGrid.innerHTML='';const fl=['','D♭','','E♭','','','G♭','','A♭','',S.german?'B':'B♭',''];
+function noteGridFill(el,fn){
+  el.innerHTML='';const fl=['','D♭','','E♭','','','G♭','','A♭','',S.german?'B':'B♭',''];
   for(let pc=0;pc<12;pc++){const b=document.createElement('button');b.type='button';b.className='iv';
     const k=document.createElement('b');k.textContent=noteName(pc);const sp=document.createElement('span');sp.textContent=fl[pc]||' ';b.append(k,sp);
-    b.addEventListener('click',()=>brettNote(pc));noteGrid.appendChild(b)}
+    b.addEventListener('click',()=>fn(pc));el.appendChild(b)}
 }
+function noteBuild(){noteGridFill(noteGrid,brettNote);noteGridFill($('#plNotes'),plNameAnswer)}
 function brettName(i){
   const q=ear.q,fb=$('#earFb');if(ear.step!==0)return;
   const hit=i===q.iv,up=q.tgt>q.ref;ear.res={iv:hit,pos:false,rn:false,tn:false};trNote(q,i,hit);ear.step=1;earPaint();
@@ -844,7 +848,10 @@ $('#trReset').addEventListener('click',e=>{
 });
 
 /* ---------- Spielen: Runden mit Punkten und Bestenliste ---------- */
-const pl={q:null,done:false,g:null,rmiss:0};
+const pl={q:null,done:false,g:null,rmiss:0,naming:false,pts:0};
+if(typeof S.plPos!=='boolean')S.plPos=false;
+if(typeof S.plName!=='boolean')S.plName=true;
+const hsk=()=>S.rounds+(S.plName?'n':'');
 if(![5,10,20].includes(S.rounds))S.rounds=10;
 let HS=store.get('hs',{});if(!HS||typeof HS!=='object'||Array.isArray(HS))HS={};
 const fmtTime=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
@@ -857,33 +864,38 @@ function hsFill(pre,all,mark,key){
     [i+1+'.',e.s+' / '+S.rounds*100,e.m,fmtTime(e.t),new Date(e.d).toLocaleDateString('de-AT',{day:'2-digit',month:'2-digit'})].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td)});
     tb.appendChild(tr)});
 }
-function hsRender(mark){hsFill('hs',HS,mark,S.rounds)}
+function hsRender(mark){hsFill('hs',HS,mark,hsk());$('#hsKind').textContent=S.plName?' · mit Notennamen':''}
 function heRender(mark){hsFill('he',HE,mark,hk());$('#heKind').textContent=S.ans==='brett'?' · Griffbrett':''}
 function plRender(){
   const q=pl.q,g=pl.g;if(q){
-    $('#plRoot').textContent=noteName(q.root);$('#plWhere').textContent=where(q.s,q.f);
-    const hide=S.task==='gehoer'&&!pl.done;
+    $('#plRoot').textContent=noteName(q.root);
+    const hide=S.task==='gehoer'&&(!pl.done||pl.naming);
     $('#plIv').textContent=hide?'den zweiten Ton':IVN[q.iv];$('#plDir').textContent=hide?'nach Gehör':q.dir==='auf'?'aufwärts':'abwärts';
   }
-  $('#plMain').textContent=!g||g.over?'Runde starten':pl.done?(g.i>=g.n?'Ergebnis zeigen':'Nächste Aufgabe'):'Nochmal hören';
-  $('#plRound').textContent=!g?S.rounds+' Aufgaben · 100 Punkte pro Treffer':(g.over?'Runde beendet':'Aufgabe '+g.i+' von '+g.n)+' · '+g.score+' Punkte · '+missTxt(g.miss);
+  $('#plWhere').textContent=S.plPos&&q?where(q.s,q.f):'beliebige Lage';
+  $('#plMain').textContent=!g||g.over?'Runde starten':pl.naming?'Nochmal hören':pl.done?(g.i>=g.n?'Ergebnis zeigen':'Nächste Aufgabe'):'Nochmal hören';
+  $('#plRound').textContent=!g?S.rounds+' Aufgaben · '+(S.plName?'Treffer bis 75 Punkte, Tonname 25':'100 Punkte pro Treffer'):(g.over?'Runde beendet':'Aufgabe '+g.i+' von '+g.n)+' · '+g.score+' Punkte · '+missTxt(g.miss);
 }
 function plPlay(){
   const q=pl.q,list=[{m:q.root,at:0,d:1.1,s:q.s}];
   if(S.task==='gehoer')list.push({m:q.target,at:1.15,d:1.4});
   playSeq(list,{onEnd:()=>{if(!pl.done)startListen(plNote,()=>pl.q&&!pl.done?pl.q.target:-1)}});
 }
-function plStart(){pl.g={n:S.rounds,i:0,score:0,miss:0,t0:Date.now(),over:false};hsRender();plNew()}
+function plIntro(){setFb($('#plFb'),'Tippe auf Runde starten. Du hörst den Grundton und spielst das gesuchte Intervall auf deiner Gitarre'+(S.plName?'. Danach wählst du den Namen des Tons, den du gespielt hast. Ein Treffer bringt bis zu 75 Punkte, jeder Fehlgriff kostet 25, der richtige Tonname bringt 25 dazu.':'. Ein Treffer bringt 100 Punkte, jeder Fehlgriff kostet 25.'))}
+function plNotesReset(){const el=$('#plNotes');el.hidden=true;for(const b of el.children)b.classList.remove('right','wrong')}
+function plStart(){pl.g={n:S.rounds,k:hsk(),i:0,score:0,miss:0,t0:Date.now(),over:false};hsRender();plNew()}
 function plFinish(){
   const g=pl.g;g.over=true;pl.done=true;stopAll();stopListen();
   const e={s:g.score,m:g.miss,t:Math.round((Date.now()-g.t0)/1000),d:Date.now(),k:S.task};
-  let list=Array.isArray(HS[g.n])?HS[g.n]:[];list.push(e);list.sort((x,y)=>y.s-x.s||x.t-y.t);const rank=list.indexOf(e)+1;
-  HS[g.n]=list.slice(0,5);store.set('hs',HS);
+  let list=Array.isArray(HS[g.k])?HS[g.k]:[];list.push(e);list.sort((x,y)=>y.s-x.s||x.t-y.t);const rank=list.indexOf(e)+1;
+  HS[g.k]=list.slice(0,5);store.set('hs',HS);
   setFb($('#plFb'),'Fertig: '+g.score+' von '+g.n*100+' Punkten, '+missTxt(g.miss)+', '+fmtTime(e.t)+' Minuten. '+(rank===1?'Das ist dein neuer Bestwert.':rank<=5?'Platz '+rank+' in deiner Bestenliste.':'Diesmal nicht unter den besten fünf.'),'good');
-  plRender();if(g.n===S.rounds)hsRender(e);
+  plRender();if(g.k===hsk())hsRender(e);
 }
 function plNew(){
   const g=pl.g;if(!g||g.over){plStart();return}
+  if(pl.naming){g.score+=pl.pts;pl.naming=false}
+  plNotesReset();
   if(g.i>=g.n){plFinish();return}
   g.i++;pl.rmiss=0;
   const iv=pick(S.ivs),dir=S.dir==='ab'?'ab':S.dir==='mix'?pick(['auf','ab']):'auf';
@@ -896,6 +908,9 @@ function plNew(){
 function plNote(m){
   const q=pl.q,g=pl.g;if(!q||!g||pl.done)return;
   const same=mod12(m-q.target)===0,hit=S.strict?m===q.target:same,rel=q.dir==='auf'?'über':'unter';
+  if(hit&&S.plName){pl.done=true;pl.naming=true;pl.pts=Math.max(25,75-25*pl.rmiss);stopListen();woodClick();
+    plNotesReset();$('#plNotes').hidden=false;plRender();
+    setFb($('#plFb'),'Getroffen. Welchen Ton hast du gespielt? Wähle unten seinen Namen.','good');return}
   if(hit){const pts=Math.max(25,100-25*pl.rmiss);g.score+=pts;pl.done=true;stopListen();woodClick();plRender();
     setFb($('#plFb'),'Richtig: '+noteName(m)+' ist '+art(q.iv)+' '+IVN[q.iv]+' '+rel+' '+noteName(q.root)+'. +'+pts+' Punkte.','good');
     if(S.auto)later(plNew,1800);return}
@@ -903,17 +918,35 @@ function plNote(m){
   if(mod12(m-q.root)===0){setFb($('#plFb'),'Grundton '+noteName(m)+' erkannt. Jetzt das Intervall.');return}
   pl.rmiss++;g.miss++;plRender();
   const d=q.dir==='auf'?mod12(m-q.root):mod12(q.root-m);
-  setFb($('#plFb'),S.task==='ansage'?'Gehört: '+noteName(m)+'. Das ist '+art(d)+' '+IVN[d]+', gesucht ist '+art(q.iv)+' '+IVN[q.iv]+'.':'Gehört: '+noteName(m)+'. Noch nicht, hör noch einmal hin.','bad');
+  const heard=S.plName?'Nicht getroffen. ':'Gehört: '+noteName(m)+'. ';
+  setFb($('#plFb'),S.task==='ansage'?heard+'Das ist '+art(d)+' '+IVN[d]+', gesucht ist '+art(q.iv)+' '+IVN[q.iv]+'.':heard+'Noch nicht, hör noch einmal hin.','bad');
 }
-$('#plMain').addEventListener('click',()=>{!pl.g||pl.g.over||pl.done?plNew():plPlay()});
+function plNameAnswer(pc){
+  const q=pl.q,g=pl.g;if(!pl.naming||!q||!g)return;
+  const want=mod12(q.target),ok=pc===want,bt=$('#plNotes').children,rel=q.dir==='auf'?'über':'unter';
+  pl.naming=false;bt[want].classList.add('right');if(pc>=0&&!ok)bt[pc].classList.add('wrong');
+  const pts=pl.pts+(ok?25:0);g.score+=pts;plRender();
+  const why=noteName(q.target)+' ist '+art(q.iv)+' '+IVN[q.iv]+' '+rel+' '+noteName(q.root)+'.';
+  setFb($('#plFb'),(ok?'Richtig: '+why:'Gesucht war '+noteName(q.target)+(pc<0?'':', nicht '+noteName(pc))+'. '+why)+' +'+pts+' Punkte.',ok?'good':'bad');
+  if(S.auto)later(plNew,2200);
+}
+$('#plMain').addEventListener('click',()=>{
+  if(pl.naming){const q=pl.q;playSeq([{m:q.root,at:0,d:.9,s:q.s},{m:q.target,at:.95,d:1.5}]);return}
+  !pl.g||pl.g.over||pl.done?plNew():plPlay();
+});
 $('#plSkip').addEventListener('click',plNew);
 $('#plSolve').addEventListener('click',()=>{
   const q=pl.q,g=pl.g;if(!q||!g||g.over){plNew();return}
+  if(pl.naming){plNameAnswer(-1);return}
   if(pl.done)return;
   pl.done=true;stopListen();plRender();const p=posOf(q.target);
   setFb($('#plFb'),'Lösung: '+noteName(q.target)+', zum Beispiel '+where(p.s,p.f)+'. Das ist '+art(q.iv)+' '+IVN[q.iv]+' '+(q.dir==='auf'?'über':'unter')+' '+noteName(q.root)+'. Keine Punkte für diese Aufgabe.');
   playSeq([{m:q.root,at:0,d:.9,s:q.s},{m:q.target,at:.95,d:1.5}]);
 });
+[['#plPosChk','plPos'],['#plNameChk','plName']].forEach(([id,k])=>{const c=$(id);c.checked=S[k];
+  c.addEventListener('change',()=>{S[k]=c.checked;save();
+    if(k==='plName'){stopAll();stopListen();pl.g=null;pl.q=null;pl.done=false;pl.naming=false;plNotesReset();plIntro();hsRender()}
+    plRender()})});
 const paintRounds=[];
 ['#plRounds','#earRounds'].forEach(id=>paintRounds.push(seg($(id),[['5','5'],['10','10'],['20','20']],()=>String(S.rounds),v=>{S.rounds=+v;paintRounds.forEach(p=>p());hsRender();heRender();plRender();if(!ear.g||ear.g.over)earPaint()})));
 
@@ -1313,7 +1346,7 @@ function route(){
 }
 addEventListener('hashchange',route);
 let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(!$('#v-licks').hidden)lkRender()},150)});
-earPaint();plRender();hsRender();heRender();lkOptions();micUI();mtPaint();ltRender();route();
+earPaint();plRender();plIntro();hsRender();heRender();lkOptions();micUI();mtPaint();ltRender();route();
 try{ensureCtx()}catch(e){}
 })();
 </script>
