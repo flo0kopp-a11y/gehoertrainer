@@ -209,6 +209,10 @@ summary{cursor:pointer;font-weight:500;padding:6px 0}
   <div class="opt"><span>Aufgaben pro Runde</span><div class="seg" id="plRounds"></div></div>
   <div class="opt"><span>Aufgabe</span><div class="seg" id="plTask"></div></div>
   <div class="opt"><span>Richtung</span><div class="seg" id="plDirSeg"></div></div>
+  <details>
+    <summary>Welche Intervalle spielen?</summary>
+    <div class="chips" id="plChips"></div>
+  </details>
   <label class="check"><input type="checkbox" id="plPosChk"> Lage des Grundtons anzeigen (Saite und Bund)</label>
   <label class="check"><input type="checkbox" id="plNameChk"> Nach dem Treffer den Namen des gesuchten Tons wählen</label>
   <div class="hs">
@@ -848,7 +852,27 @@ $('#trReset').addEventListener('click',e=>{
 });
 
 /* ---------- Spielen: Runden mit Punkten und Bestenliste ---------- */
-const pl={q:null,done:false,g:null,rmiss:0,naming:false,pts:0};
+const pl={q:null,done:false,g:null,rmiss:0,naming:false,pts:0,bag:[],last:0,recent:[]};
+/* Spielen hat eine eigene Intervallauswahl (Standard: alle zwölf). Gezogen wird aus einem gemischten Stapel,
+   damit jedes gewählte Intervall gleich oft drankommt und keines zweimal hintereinander. */
+if(!Array.isArray(S.plIvs)||S.plIvs.filter(i=>i>=1&&i<=12).length<2)S.plIvs=[1,2,3,4,5,6,7,8,9,10,11,12];
+function plPickIv(){
+  if(!pl.bag.length||pl.bag.some(i=>!S.plIvs.includes(i))){
+    const b=S.plIvs.slice();for(let i=b.length-1;i>0;i--){const j=rand(0,i);[b[i],b[j]]=[b[j],b[i]]}
+    if(b.length>1&&b[0]===pl.last)b.push(b.shift());pl.bag=b}
+  return pl.last=pl.bag.shift();
+}
+/* Grundton aus dem ganzen Griffbrett bis zum 9. Bund; Grund- und Zielton sollen sich von den letzten zwei Aufgaben unterscheiden. */
+function plRootFor(iv,dir){
+  let best=null;
+  for(let n=0;n<40;n++){
+    const root=dir==='auf'?rand(40,Math.min(67,76-iv)):rand(Math.max(45,40+iv),71),tg=dir==='auf'?root+iv:root-iv,ps=[];
+    for(let s=1;s<=6;s++){const f=root-OPEN[s-1];if(f>=0&&f<=9)ps.push({s:s,f:f})}
+    if(!ps.length)continue;const p=pick(ps);best={root:root,tg:tg,s:p.s,f:p.f};
+    if(!pl.recent.includes(mod12(root))&&!pl.recent.includes(mod12(tg)))break}
+  pl.recent.push(mod12(best.root),mod12(best.tg));pl.recent=pl.recent.slice(-4);
+  return best;
+}
 if(typeof S.plPos!=='boolean')S.plPos=false;
 if(typeof S.plName!=='boolean')S.plName=true;
 const hsk=()=>S.rounds+(S.plName?'n':'');
@@ -898,9 +922,8 @@ function plNew(){
   plNotesReset();
   if(g.i>=g.n){plFinish();return}
   g.i++;pl.rmiss=0;
-  const iv=pick(S.ivs),dir=S.dir==='ab'?'ab':S.dir==='mix'?pick(['auf','ab']):'auf';
-  const s=dir==='auf'?pick([6,5,4]):pick([4,3]),f=dir==='auf'?rand(0,7):rand(2,9),root=OPEN[s-1]+f;
-  pl.q={iv,dir,s,f,root,target:dir==='auf'?root+iv:root-iv};pl.done=false;
+  const iv=plPickIv(),dir=S.dir==='ab'?'ab':S.dir==='mix'?pick(['auf','ab']):'auf',r=plRootFor(iv,dir);
+  pl.q={iv:iv,dir:dir,s:r.s,f:r.f,root:r.root,target:r.tg};pl.done=false;
   plRender();
   setFb($('#plFb'),mic.on?(S.task==='gehoer'?'Hör zu und spiel danach den zweiten Ton.':'Spiel '+art(iv)+' '+IVN[iv]+' '+(dir==='auf'?'über':'unter')+' '+noteName(root)+'.'):'Ohne Mikrofon gibt es keine Punkte. Schalte es oben ein, dann erkennt die Seite deinen Ton.');
   plPlay();
@@ -943,6 +966,11 @@ $('#plSolve').addEventListener('click',()=>{
   setFb($('#plFb'),'Lösung: '+noteName(q.target)+', zum Beispiel '+where(p.s,p.f)+'. Das ist '+art(q.iv)+' '+IVN[q.iv]+' '+(q.dir==='auf'?'über':'unter')+' '+noteName(q.root)+'. Keine Punkte für diese Aufgabe.');
   playSeq([{m:q.root,at:0,d:.9,s:q.s},{m:q.target,at:.95,d:1.5}]);
 });
+(()=>{const el=$('#plChips');
+  for(let i=1;i<=12;i++){const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.id='pvc'+i;c.checked=S.plIvs.includes(i);
+    c.addEventListener('change',()=>{const set=new Set(S.plIvs);c.checked?set.add(i):set.delete(i);
+      if(set.size<2){c.checked=true;return}S.plIvs=[...set].sort((a,b)=>a-b);pl.bag=[];save()});
+    l.append(c,document.createTextNode(IVN[i]));el.appendChild(l)}})();
 [['#plPosChk','plPos'],['#plNameChk','plName']].forEach(([id,k])=>{const c=$(id);c.checked=S[k];
   c.addEventListener('change',()=>{S[k]=c.checked;save();
     if(k==='plName'){stopAll();stopListen();pl.g=null;pl.q=null;pl.done=false;pl.naming=false;plNotesReset();plIntro();hsRender()}
