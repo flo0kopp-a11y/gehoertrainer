@@ -925,7 +925,7 @@ function plNew(){
   const iv=plPickIv(),dir=S.dir==='ab'?'ab':S.dir==='mix'?pick(['auf','ab']):'auf',r=plRootFor(iv,dir);
   pl.q={iv:iv,dir:dir,s:r.s,f:r.f,root:r.root,target:r.tg};pl.done=false;
   plRender();
-  setFb($('#plFb'),mic.on?(S.task==='gehoer'?'Hör zu und spiel danach den zweiten Ton.':'Spiel '+art(iv)+' '+IVN[iv]+' '+(dir==='auf'?'über':'unter')+' '+noteName(root)+'.'):'Ohne Mikrofon gibt es keine Punkte. Schalte es oben ein, dann erkennt die Seite deinen Ton.');
+  setFb($('#plFb'),mic.on?(S.task==='gehoer'?'Hör zu und spiel danach den zweiten Ton.':'Spiel '+art(iv)+' '+IVN[iv]+' '+(dir==='auf'?'über':'unter')+' '+noteName(r.root)+'.'):'Ohne Mikrofon gibt es keine Punkte. Schalte es oben ein, dann erkennt die Seite deinen Ton.');
   plPlay();
 }
 function plNote(m){
